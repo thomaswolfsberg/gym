@@ -247,6 +247,7 @@ entries.forEach(norm);plans.forEach(pl=>pl.days.forEach(p=>p.items.forEach(norm)
 const BANK='bank',bankDay=()=>({id:BANK,name:'Øvelsesbank',items:bank});
 const saveE=()=>save(KE,entries);
 const saveP=()=>{curPlan().days=programs;save(KPL,{plans,activePlan,bank,cal,bw})};
+if(!load('traeningslog-sync-152',false)){curPlan().days.forEach(d=>d.items.forEach(it=>{const l=entries.filter(e=>same(e.name,it.name)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)).pop();if(l&&(l.sets||[]).length)it.sets=clone(l.sets)}));save('traeningslog-sync-152',true)}
 saveP();
 
 /* ---------- fotos (IndexedDB) ---------- */
@@ -263,7 +264,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15',APP_DATE='29. nov. 2026';
+const APP_VERSION='15.2',APP_DATE='29. nov. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -303,7 +304,7 @@ const nameField=(id,ph)=>`<div><label for="${id}">Øvelse</label><input id="${id
 const dget=(i,k)=>i===-1?draft.pause:i===-2?draft.pauseSide:i===-3?(+draft.bwShare||0):draft.sets[i][k];
 const dset=(i,k,v)=>{if(i===-3){draft.bwShare=Math.max(0,Math.min(100,Math.round(v*10)/10));return}v=k==='kg'?Math.round(v*100)/100:Math.round(v);if(i===-1)draft.pause=v;else if(i===-2)draft.pauseSide=v;else draft.sets[i][k]=v};
 const lastBefore=(name,date)=>entries.filter(e=>same(e.name,name)&&e.date<date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop();
-const lastLine=l=>l?`Sidst (${shortDate(l.date)}): ${sumTxt(l)} · ${pzTxt(l,true)}${l.uni&&l.order?' · '+ORD[l.order]:''}`+(l.note?` · Note: ${esc(l.note)}`:''):'Ikke lavet før';
+const lastLine=(l,withNums)=>l?`Sidst (${shortDate(l.date)}): ${withNums?sumTxt(l)+' · ':''}${pzTxt(l,true)}${l.uni&&l.order?' · '+ORD[l.order]:''}`+(l.note?` · Note: ${esc(l.note)}`:''):'Ikke lavet før';
 const names=()=>[...new Set([...entries.map(e=>e.name),...programs.flatMap(p=>p.items.map(i=>i.name)),...bank.map(b=>b.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'da'));
 
 /* ---------- Træn ---------- */
@@ -320,8 +321,8 @@ function renderTrain(){
     const done=today.find(e=>same(e.name,it.name)),last=lastBefore(it.name,d),an=analyze(it);
     return `<li class="card ${done?'done':''}" data-id="${it.id}"><div class="crow"><button type="button" class="head" data-open="${it.id}" aria-expanded="${open===it.id}">
       <span class="tick"></span><span class="name">${esc(it.name)}</span>${it.note?`<span class="fnote">${esc(it.note)}</span>`:''}
-      <span>${done?nums(done)+' <span class="meta">· udført</span>':nums(it)+' <span class="meta">· '+pzTxt(it)+'</span>'}</span>
-      <span class="meta">${lastLine(last)}</span>${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
+      <span>${done?nums(done)+' <span class="meta">· udført</span>':last?nums(last):nums(it)+' <span class="meta">· '+pzTxt(it)+'</span>'}</span>
+      <span class="meta">${lastLine(last,!!done)}</span>${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
       <div class="ctools"><span class="grip" data-grip="${it.id}" role="button" aria-label="Træk for at flytte"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 1h18M1 7h18M1 13h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></div></div>
       ${(it.photos||[]).some(id=>photoCache[id])?`<div style="padding:0 14px 12px 54px">${thumbs(it.photos)}</div>`:''}
       ${open===it.id?`<div class="ed">${editor('train')}${noteField('dnote','Note til i dag','Tilføj note')}<div class="row"><button class="primary" type="button" data-done="${it.id}">${done?'Gem ændring':'Udført'}</button>${done?`<button class="ghost" type="button" data-undo="${done.id}">Fortryd</button>`:''}</div></div>`:''}</li>`;
@@ -604,7 +605,7 @@ document.addEventListener('click',ev=>{
   if(d.tab){if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();return}
   if(d.prog){active=d.prog;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
-  if(d.done){const{it}=findItem(d.done),dt=dateSel(),ex=entries.find(e=>e.date===dt&&same(e.name,it.name));
+  if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&same(e.name,it.name));
     const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(it.order!==draft.order){it.order=draft.order;saveP()}}const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note}else entries.push({id:uid(),name:it.name,...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
     it.sets=clone(draft.sets);saveP();saveE();const items=programs.find(p=>p.id===active).items,nx=items.find(x=>!entries.some(e=>e.date===dt&&same(e.name,x.name)));openTrain(nx?nx.id:null);render();return}
   if(d.undo){entries=entries.filter(e=>e.id!==d.undo);saveE();render();return}
