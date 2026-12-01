@@ -150,6 +150,17 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .calblock.done{border-color:var(--ok)}.calblock.miss{border-color:var(--acc)}
 .calblock ul{margin:0}
 .calblock .e{padding:6px 0}
+.cg.wk8{grid-template-columns:30px repeat(7,minmax(0,1fr))}
+.wkb{min-height:40px;border:0;border-radius:8px;background:none;color:var(--mut);font:600 12px Archivo,sans-serif;cursor:pointer;padding:0;position:relative}
+.wkb[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px;color:var(--ink)}
+.wkb i{position:absolute;left:50%;bottom:4px;margin-left:-4px;width:8px;height:8px;border-radius:50%}
+.cd .ibar{position:absolute;top:3px;left:5px;right:5px;height:5px;border-radius:3px}
+.cd .msym{position:absolute;right:2px;bottom:1px;font:normal 600 9px/1 Archivo,system-ui,sans-serif;letter-spacing:-1px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lowrow{display:flex;gap:8px;align-items:flex-start}
+.lowrow textarea{min-height:48px;flex:1}
+.lowb{min-width:48px;min-height:48px;border:2px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:700 22px Archivo,sans-serif;cursor:pointer;padding:0}
+.lowb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -238,7 +249,10 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){$('sta
 let entries=load(KE,[]),active=load(KA,null),pActive=load(KPA,null);
 let store=load(KPL,null);
 if(!store||!Array.isArray(store.plans)||!store.plans.length){const id=uid();store={plans:[{id,name:'Mit program',days:load(KP,[])}],activePlan:id,bank:[]}}
+const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
 let plans=store.plans,activePlan=store.activePlan;const bank=Array.isArray(store.bank)?store.bank:[],cal=Array.isArray(store.cal)?store.cal:[],bw=Array.isArray(store.bw)?store.bw:[];
+/* hensigt pr. uge (mandag → nøgle), egen hensigt pr. dag, markeringer (fridag/syg/skadet) og pas der ikke blev som tænkt (dato → note) */
+const wk=obj(store.wk),di=obj(store.di),marks=Array.isArray(store.marks)?store.marks:[],low=obj(store.low);
 if(!plans.find(p=>p.id===activePlan))activePlan=plans[0].id;
 const curPlan=()=>plans.find(p=>p.id===activePlan);
 let programs=curPlan().days,editPlan=activePlan,newPlanForm=false;
@@ -246,7 +260,7 @@ const edPlan=()=>plans.find(p=>p.id===editPlan)||curPlan(),ED=()=>edPlan().days;
 entries.forEach(norm);plans.forEach(pl=>pl.days.forEach(p=>p.items.forEach(norm)));bank.forEach(norm);
 const BANK='bank',bankDay=()=>({id:BANK,name:'Øvelsesbank',items:bank});
 const saveE=()=>save(KE,entries);
-const saveP=()=>{curPlan().days=programs;save(KPL,{plans,activePlan,bank,cal,bw})};
+const saveP=()=>{curPlan().days=programs;save(KPL,{plans,activePlan,bank,cal,bw,wk,di,marks,low})};
 if(!load('traeningslog-sync-152',false)){curPlan().days.forEach(d=>d.items.forEach(it=>{const l=entries.filter(e=>same(e.name,it.name)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)).pop();if(l&&(l.sets||[]).length)it.sets=clone(l.sets)}));save('traeningslog-sync-152',true)}
 saveP();
 
@@ -264,7 +278,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.5',APP_DATE='29. nov. 2026';
+const APP_VERSION='15.6.0',APP_DATE='1. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -332,7 +346,7 @@ function renderTrain(){
   if(open==='new'&&prog)form=`<div class="card"><div class="ed"><p class="meta" style="margin:0">Ny øvelse i <b>${esc(prog.name)}</b>. Den bliver sat ind efter den sidste øvelse, du har lavet i dag.</p>${nameField('x-name','F.eks. Pallof press')}${editor('prog')}${noteField('note','Fast note','Tilføj fast note')}${photoField()}<div class="row"><button class="primary" type="button" data-savenew>Tilføj til programmet</button><button class="ghost" type="button" data-close>Annullér</button></div></div></div>`;
   else if(open==='extra')form=`<div class="card"><div class="ed"><p class="meta" style="margin:0">Ekstra øvelse, der kun gælder i dag.</p>${nameField('x-name','F.eks. Biceps curl')}${editor('extra')}${noteField('dnote','Note til i dag','Tilføj note')}<div class="row"><button class="primary" type="button" data-saveextra>Gem</button><button class="ghost" type="button" data-close>Annullér</button></div></div></div>`;
   else form=`<div class="two">${prog?'<button class="ghost add" type="button" data-opennew>+ Ny øvelse</button>':''}<button class="ghost add" type="button" data-openextra>+ Ekstra øvelse</button></div>`;
-  $('extra').innerHTML=(other.length?`<h2>Ekstra øvelser</h2><ul>${other.map(e=>`<li class="e"><div><div class="name">${esc(e.name)}</div>${nums(e)} <span class="meta">· ${pzTxt(e)}</span></div><button class="ghost ${sure===e.id?'sure':''}" type="button" data-delentry="${e.id}">${sure===e.id?'Slet?':'Slet'}</button></li>`).join('')}</ul>`:'')+form;
+  $('extra').innerHTML=(other.length?`<h2>Ekstra øvelser</h2><ul>${other.map(e=>`<li class="e"><div><div class="name">${esc(e.name)}</div>${nums(e)} <span class="meta">· ${pzTxt(e)}</span></div><button class="ghost ${sure===e.id?'sure':''}" type="button" data-delentry="${e.id}">${sure===e.id?'Slet?':'Slet'}</button></li>`).join('')}</ul>`:'')+form+(today.length?`<div style="margin-top:14px">${lowField(d)}</div>`:'');
 }
 
 /* ---------- Program ---------- */
@@ -442,10 +456,20 @@ function renderAnalysis(){
     `<button class="ghost" type="button" data-copyai style="margin-top:10px">Kopiér til Claude</button><textarea id="aiText" readonly hidden style="margin-top:8px;min-height:160px"></textarea>`;
 }
 function aiSummary(){const pl=curPlan(),L=[`Træningsanalyse fra min træningslog (${fmtDate(todayIso)})`,`Aktivt program: ${pl.name}`,'',
-  `Appens regler: Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). En øvelse vurderes først efter ${A_MIN} pas. Gennemsnittet af de seneste 3 pas sammenlignes med de 3 før, målt mod min normale variation fra pas til pas.`,''];
+  `Appens regler: Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). En øvelse vurderes først efter ${A_MIN} pas. Gennemsnittet af de seneste 3 pas sammenlignes med de 3 før, målt mod min normale variation fra pas til pas. Appens egen vurdering tager ikke højde for hensigt og markeringer. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`,''];
   pl.days.forEach(d=>{L.push(`## ${d.name}`);d.items.forEach(it=>{const a=analyze(it);L.push(`- ${it.name} | Fokus: ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gættet ud fra reps)':''} | Mål: ${GOAL[a.goal]}${it.uni?' | Unilateral':''}${it.unit==='sec'?' | Måles i sekunder':''}`);L.push(`  Vurdering: ${a.txt}`);
-    const es=entries.filter(e=>same(e.name,it.name)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.ts-y.ts).slice(-6);if(es.length)L.push('  Seneste pas: '+es.map(e=>`${e.date}: ${sumTxt(e)}`).join(' | '));
+    const es=entries.filter(e=>same(e.name,it.name)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.ts-y.ts).slice(-6);if(es.length)L.push('  Seneste pas: '+es.map(e=>`${e.date}: ${sumTxt(e)}${dayCtx(e.date)}`).join(' | '));
     const nt=es.filter(e=>e.note).map(e=>`${e.date}: ${e.note}`);if(nt.length)L.push('  Noter: '+nt.join(' | '));if(it.note)L.push('  Fast note: '+it.note)});L.push('')});
+  L.push('## Hensigt og markeringer (seneste 12 uger)');let any=false;
+  for(let s=addDays(monday(todayIso),-77);s<=monday(todayIso);s=addDays(s,7)){const days=Array.from({length:7},(_,i)=>addDays(s,i)),w=INT[wk[s]]?wk[s]:null,own=days.filter(x=>di[x]!=null),ms=marks.filter(m=>m.date>=s&&m.date<=days[6]&&MARK[m.type]).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),lw=days.filter(x=>low[x]!=null);
+    if(!w&&!own.length&&!ms.length&&!lw.length)continue;any=true;
+    L.push(`- Uge ${isoWeek(s)} (${s} – ${days[6]}): ${w?'Hensigt: '+INT[w][0]:'Ingen hensigt for ugen'}`);
+    if(own.length)L.push('  Egen hensigt på dage: '+own.map(x=>`${x}: ${INT[di[x]]?INT[di[x]][0]:'Ingen'}`).join(' | '));
+    if(ms.length){const g={};ms.forEach(m=>{const k=m.type+'|'+(m.region||'')+'|'+(m.note||'');(g[k]=g[k]||{m,ds:[]}).ds.push(m.date)});const out=[];
+      Object.values(g).forEach(({m,ds})=>{let a=ds[0],z=ds[0];ds.slice(1).concat([null]).forEach(x=>{if(x&&x===addDays(z,1))z=x;else{out.push({a,t:`${a===z?a:a+' – '+z}: ${markTxt(m)}`});a=z=x}})});
+      L.push('  Markeringer: '+out.sort((x,y)=>x.a<y.a?-1:x.a>y.a?1:0).map(x=>x.t).join(' | '))}
+    if(lw.length)L.push('  Ikke som tænkt (↓): '+lw.map(x=>x+(low[x].trim()?': '+low[x].trim():'')).join(' | '))}
+  if(!any)L.push('Ingen hensigt eller markeringer registreret.');L.push('');
   L.push('Vurdér min udvikling ud fra mine mål og analyseprincipper, og foreslå konkrete justeringer.');return L.join('\n')}
 let calView='cal',devSel='';
 function renderHist(){
@@ -466,6 +490,35 @@ function renderHist(){
 /* ---------- Kalender ---------- */
 let calMonth=todayIso.slice(0,7),calSel=todayIso,calForm=false,calRep=false,calWeeks=6,calDay='',calMoveId=null,planBanner=null;
 const addDays=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return iso(x)};
+/* ---------- hensigt og markeringer ---------- */
+const INT={build:['Opbygning','#2b6fd6'],maint:['Vedligehold','#d39b00'],deload:['Let / deload','#8a63d2'],test:['Test','#0f9aa6']};
+const MARK={rest:['Fridag','💤'],sick:['Syg','🤒'],inj:['Skadet','🩹']};
+const REG=['Nakke','Skulder','Albue','Håndled / hånd','Ryg','Hofte','Knæ','Ankel / fod','Andet'];
+const monday=d=>addDays(d,-((new Date(d+'T12:00').getDay()+6)%7));
+const isoWeek=d=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()+3-((x.getDay()+6)%7));const j=new Date(x.getFullYear(),0,4);return 1+Math.round(((x-j)/864e5-3+((j.getDay()+6)%7))/7)};
+const intentOn=date=>{const o=di[date];if(o)return INT[o]?o:null;const w=wk[monday(date)];return INT[w]?w:null};
+const marksOn=date=>marks.filter(m=>m.date===date&&MARK[m.type]);
+const markTxt=m=>MARK[m.type][0]+(m.region?' ('+m.region+(m.note?' – '+m.note:'')+')':m.note?' ('+m.note+')':'');
+const addMark=(date,type,region,note)=>{if(marks.some(m=>m.date===date&&m.type===type&&(m.region||'')===(region||'')))return false;const m={id:uid(),date,type};if(region)m.region=region;if(note)m.note=note;marks.push(m);return true};
+const dayCtx=date=>{const t=[],it=intentOn(date);if(it)t.push(INT[it][0]);marksOn(date).forEach(m=>t.push(MARK[m.type][0]+(m.region?' '+m.region:'')));if(low[date]!=null)t.push('↓ ikke som tænkt');return t.length?' ['+t.join('; ')+']':''};
+let calWk=null,markForm=false;
+const lowField=date=>{const on=low[date]!=null;return `<div class="lowrow"><button type="button" class="lowb" data-low="${date}" aria-pressed="${on}" aria-label="Passet blev ikke som tænkt">↓</button>${on?`<textarea data-lownote="${date}" placeholder="Hvad skete der?" aria-label="Hvad skete der?">${esc(low[date])}</textarea>`:''}</div>`};
+const injForm=()=>`<div class="ed" style="border-radius:12px"><div><label for="injreg">Kropsregion</label><select id="injreg">${REG.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div><div><label for="injnote">Note (valgfri)</label><textarea id="injnote" placeholder="F.eks. venstre side, ondt ved pres over hovedet"></textarea></div><div class="row"><button class="primary" type="button" data-injsave>Gem</button><button class="ghost" type="button" data-injcancel>Annullér</button></div></div>`;
+const intChips=(attr,cur)=>`<div class="chips" style="margin:0">${Object.entries(INT).map(([k,[l,c]])=>`<button type="button" ${attr}="${k}" aria-pressed="${cur===k}"><i class="sw" style="background:${c}"></i>${l}</button>`).join('')}<button type="button" ${attr}="${attr==='data-dint'?'none':''}" aria-pressed="${!cur}">Ingen</button></div>`;
+function dayMarkPanel(date){
+  const it=intentOn(date),own=di[date]!=null,wi=INT[wk[monday(date)]]?wk[monday(date)]:null,ms=marksOn(date),n=isoWeek(date);
+  return `<div class="calblock"><div><b>Hensigt</b> <span class="meta">· ${it?INT[it][0]:'Ingen'}${own?' – kun denne dag':wi?' – hele uge '+n:''}</span></div>${intChips('data-dint',it)}
+  <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button></div></div>
+  <div class="calblock"><b>Markeringer</b>${ms.length?`<ul>${ms.map(m=>`<li class="e"><div>${MARK[m.type][1]} ${MARK[m.type][0]}${m.region?' · '+esc(m.region):''}${m.note?`<div class="dnote">${esc(m.note)}</div>`:''}</div><button class="ghost" type="button" data-mdel="${m.id}">Fjern</button></li>`).join('')}</ul>`:''}
+  ${markForm?injForm():`<div class="row">${['rest','sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]}</button>`).join('')}</div>`}</div>`}
+function weekPanel(mon){
+  const sun=addDays(mon,6),n=isoWeek(mon),w=INT[wk[mon]]?wk[mon]:null,own=Array.from({length:7},(_,i)=>addDays(mon,i)).filter(x=>di[x]!=null).length,grp={};
+  marks.filter(m=>m.date>=mon&&m.date<=sun&&MARK[m.type]).forEach(m=>{const k=m.type+'|'+(m.region||'');(grp[k]=grp[k]||{type:m.type,region:m.region,n:0}).n++});
+  return `<h2 style="margin:22px 0 4px">Uge ${n} <span class="meta" style="font-weight:500">· ${shortDate(mon)} – ${shortDate(sun)}</span></h2>
+  <div class="calblock"><b>Hensigt for ugen</b>${intChips('data-wint',w)}${own?`<p class="meta" style="margin:0">${own} ${own===1?'dag':'dage'} i ugen har egen hensigt og følger ikke ugen.</p>`:''}</div>
+  <div class="calblock"><b>Markeringer for hele ugen</b>${Object.keys(grp).length?`<ul>${Object.entries(grp).map(([k,g])=>`<li class="e"><div>${MARK[g.type][1]} ${MARK[g.type][0]}${g.region?' · '+esc(g.region):''} <span class="meta">· ${g.n} af 7 dage</span></div><button class="ghost" type="button" data-mgrp="${esc(k)}">Fjern fra ugen</button></li>`).join('')}</ul>`:''}
+  ${markForm?injForm():`<div class="row">${['sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]} hele ugen</button>`).join('')}</div><p class="meta" style="margin:0">Fridag sættes på den enkelte dag.</p>`}</div>
+  <button class="ghost" type="button" data-wkclose style="margin-top:10px">← Tilbage til ${shortDate(calSel)}</button>`}
 const findDay=(planId,dayId)=>{const pl=plans.find(p=>p.id===planId),d=pl&&pl.days.find(x=>x.id===dayId);return d?{pl,d}:null};
 const plansOn=date=>cal.filter(c=>c.date===date).sort((a,b)=>(a.ts||0)-(b.ts||0));
 function trainedLabel(date){const es=entries.filter(e=>e.date===date);if(!es.length)return null;
@@ -488,19 +541,25 @@ function renderBW(){const q=[...bw].sort((a,b)=>a.date<b.date?1:-1),last=q[0];
 function renderCal(){
   const[y,m]=calMonth.split('-').map(Number),first=new Date(y,m-1,1),nd=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
   const ttl=first.toLocaleDateString('da-DK',{month:'long',year:'numeric'});
-  let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
-  for(let d=1;d<=nd;d++){const ds=calMonth+'-'+pad(d);cells+=`<button type="button" class="cd ${cellState(ds)} ${ds===todayIso?'today':''}" data-cald="${ds}" aria-pressed="${ds===calSel}" aria-label="${fmtDate(ds)}"><span>${d}</span></button>`}
+  let cells='';
+  for(let s=monday(calMonth+'-01');s<=calMonth+'-'+pad(nd);s=addDays(s,7)){const wi=INT[wk[s]]?wk[s]:null;
+    cells+=`<button type="button" class="wkb" data-calwk="${s}" aria-pressed="${calWk===s}" aria-label="Uge ${isoWeek(s)}${wi?', '+INT[wi][0]:''}">${isoWeek(s)}${wi?`<i style="background:${INT[wi][1]}"></i>`:''}</button>`;
+    for(let i=0;i<7;i++){const ds=addDays(s,i);if(ds.slice(0,7)!==calMonth){cells+='<span></span>';continue}
+      const it=intentOn(ds),ms=marksOn(ds),sy=[...new Set(ms.map(m=>MARK[m.type][1]))].join('')+(low[ds]!=null?'↓':'');
+      cells+=`<button type="button" class="cd ${cellState(ds)} ${ds===todayIso?'today':''}" data-cald="${ds}" aria-pressed="${ds===calSel&&!calWk}" aria-label="${fmtDate(ds)}${it?', '+INT[it][0]:''}${ms.map(m=>', '+MARK[m.type][0]).join('')}${low[ds]!=null?', ikke som tænkt':''}"><span>${+ds.slice(8)}</span>${it?`<i class="ibar" style="background:${INT[it][1]}"></i>`:''}${sy?`<em class="msym" aria-hidden="true">${sy}</em>`:''}</button>`}}
   const es=entries.filter(e=>e.date===calSel).sort((a,b)=>a.ts-b.ts),lbl=trainedLabel(calSel),pls=plansOn(calSel);
   const dt=fmtDate(calSel);
   let panel=`<h2 style="margin:22px 0 4px">${dt[0].toUpperCase()+dt.slice(1)}</h2>`;
   const tot=sessionTotals(es);
-  if(es.length)panel+=`<div class="calblock done"><div><b>Trænet: ${esc(lbl)}</b><div class="tot">${es.length} ${es.length===1?'øvelse':'øvelser'} · ${tot.sets} sæt · ${tot.reps} reps · ${Math.round(tot.load).toLocaleString('da-DK')} kg${tot.secs?` · ${fmtPause(tot.secs)} holdt`:''}</div>${tot.noBW?'<div class="meta">Registrér din kropsvægt nederst under Kalender for at få kropsvægtsøvelser med i load.</div>':''}</div><ul>${es.map(e=>`<li class="e"><button type="button" class="hname" data-hex="${esc(e.name)}">${esc(e.name)}</button><div>${nums(e)}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul></div>`;
+  if(es.length)panel+=`<div class="calblock done"><div><b>Trænet: ${esc(lbl)}</b><div class="tot">${es.length} ${es.length===1?'øvelse':'øvelser'} · ${tot.sets} sæt · ${tot.reps} reps · ${Math.round(tot.load).toLocaleString('da-DK')} kg${tot.secs?` · ${fmtPause(tot.secs)} holdt`:''}</div>${tot.noBW?'<div class="meta">Registrér din kropsvægt nederst under Kalender for at få kropsvægtsøvelser med i load.</div>':''}</div><ul>${es.map(e=>`<li class="e"><button type="button" class="hname" data-hex="${esc(e.name)}">${esc(e.name)}</button><div>${nums(e)}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>${lowField(calSel)}</div>`;
   panel+=pls.map(c=>{const f=findDay(c.planId,c.dayId),miss=!es.length&&calSel<todayIso,more=c.series&&cal.filter(x=>x.series===c.series&&x.date>c.date).length;
     return `<div class="calblock ${miss?'miss':''}"><div><b>${f?'Planlagt: '+esc(f.d.name):'Træningsdagen findes ikke længere'}</b>${f?` <span class="meta">· ${esc(f.pl.name)}${f.pl.id===activePlan?'':' (ikke aktivt)'}</span>`:''}${c.series?'<div class="meta">Gentages hver uge</div>':''}${miss?'<div class="meta" style="color:var(--acc)">Ikke gennemført</div>':''}${es.length?'<div class="meta">Gennemført</div>':''}</div>
     ${calMoveId===c.id?`<div><label for="calmovedate">Flyt til dato</label><input id="calmovedate" type="date" value="${c.date}"></div><div class="row"><button class="primary" type="button" data-calmovesave="${c.id}">Gem</button><button class="ghost" type="button" data-calmovecancel>Annullér</button></div>`
     :`<div class="row">${f&&calSel===todayIso&&!es.length?`<button class="primary" type="button" data-caltrain="${c.id}">Træn nu</button>`:''}${f?`<button class="ghost" type="button" data-calmove="${c.id}">Flyt</button>`:''}<button class="ghost" type="button" data-caldel="${c.id}">Slet</button>${more?`<button class="ghost" type="button" data-calseries="${c.id}">Slet denne og senere</button>`:''}</div>`}</div>`}).join('');
   if(!es.length&&!pls.length)panel+=`<p class="meta">${calSel<todayIso?'Ingen træning denne dag.':'Intet planlagt endnu.'}</p>`;
-  if(calSel>=todayIso){
+  panel+=dayMarkPanel(calSel);
+  if(calWk)panel=weekPanel(calWk);
+  else if(calSel>=todayIso){
     const opts=[curPlan(),...plans.filter(p=>p.id!==activePlan)].filter(p=>p.days.length).map(p=>`<optgroup label="${esc(p.name)}${p.id===activePlan?' (aktivt)':''}">${p.days.map(d=>`<option value="${p.id}|${d.id}" ${calDay===p.id+'|'+d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</optgroup>`).join('');
     panel+=calForm?(opts?`<div class="card" style="margin-top:12px"><div class="ed"><div><label for="calday">Træningsdag</label><select id="calday">${opts}</select></div>
       <div class="chips" style="margin:0"><button type="button" data-calrep aria-pressed="${calRep}">${calRep?'✓ ':''}Gentag hver uge</button></div>
@@ -510,8 +569,11 @@ function renderCal(){
     :`<button class="ghost add" type="button" data-calform>+ Planlæg træning</button>`;
   }
   $('cal').innerHTML=`<div class="calhead"><button class="ib" type="button" data-calnav="-1" aria-label="Forrige måned">‹</button><b>${ttl[0].toUpperCase()+ttl.slice(1)}</b><button class="ib" type="button" data-calnav="1" aria-label="Næste måned">›</button></div>
-  <div class="cg">${['Man','Tir','Ons','Tor','Fre','Lør','Søn'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells}</div>
+  <div class="cg wk8"><span class="wd">Uge</span>${['Man','Tir','Ons','Tor','Fre','Lør','Søn'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells}</div>
   <div class="legend"><span><i style="background:var(--ok)"></i>Trænet</span><span><i style="border:2px dashed var(--ink)"></i>Planlagt</span><span><i style="border:2px solid var(--line);background:radial-gradient(circle at 50% 70%,var(--acc) 0 2.5px,transparent 3px)"></i>Ikke gennemført</span></div>
+  <div class="legend" style="margin-top:0">${Object.values(INT).map(([l,c])=>`<span><i style="background:${c};height:6px;vertical-align:2px"></i>${l}</span>`).join('')}</div>
+  <div class="legend" style="margin-top:0">${Object.values(MARK).map(([l,s])=>`<span>${s} ${l}</span>`).join('')}<span>↓ Ikke som tænkt</span></div>
+  <p class="meta" style="margin:2px 0 0;font-size:13px">Tryk på ugenummeret for at sætte hensigt for hele ugen.</p>
   ${calMonth!==todayIso.slice(0,7)?'<button class="ghost" type="button" data-caltoday style="margin-top:6px">Gå til i dag</button>':''}${panel}`;
 }
 function render(){
@@ -527,7 +589,7 @@ function openTrain(id){open=id;draft=null;if(!id){clearDraft();return}const{it}=
   const sets=clone(src.sets);
   if(!td&&lb){const ks=sets.map(x=>x.kg).filter(k=>k!=null).map(Number),mx=Math.max(...ks);if(ks.length&&mx>ks[0])sets.forEach(x=>{if(x.kg!=null)x.kg=mx})}
   draft={name:it.name,unit:it.unit,dnote:td&&td.note||'',sets,pause:src.pause,uni:!!it.uni,pauseSide:src.pauseSide??it.pauseSide??180,order:it.order||src.order||'side'};persistDraft()}
-document.addEventListener('input',ev=>{const t=ev.target;if(!draft||!t.dataset.k)return;const k=t.dataset.k;
+document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.lownote){low[t.dataset.lownote]=t.value;saveP();return}if(!draft||!t.dataset.k)return;const k=t.dataset.k;
   if(k==='name'){draft.name=t.value;const m=tab==='train'&&(open==='new'||open==='extra')&&bank.find(b=>same(b.name,t.value));
     if(m&&draft._bank!==m.id){Object.assign(draft,{sets:clone(m.sets),pause:m.pause,uni:!!m.uni,pauseSide:m.pauseSide??180,order:m.order||'side',note:m.note||'',photos:clone(m.photos||[]),focus:m.focus,goal:m.goal,unit:m.unit,bwShare:m.bwShare,bwPreset:m.bwPreset,bwParts:clone(m.bwParts||{}),_bank:m.id});render();const f=$('x-name');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}}
   else if(k==='note'||k==='dnote')draft[k]=t.value;
@@ -568,9 +630,20 @@ document.addEventListener('click',ev=>{
   if(d.addphoto!==undefined&&draft){if(!photoOK){$('status').textContent='Fotos kan ikke gemmes på denne telefon.';return}$('photoIn').click();return}
   if(d.rmphoto&&draft){const id=d.rmphoto;askConfirm('Er du sikker på, at du vil slette fotoet?',()=>{draft.photos=(draft.photos||[]).filter(x=>x!==id);persistDraft();render()});return}
   /* Kalender */
-  if(d.calnav){const[y,m]=calMonth.split('-').map(Number),x=new Date(y,m-1+(+d.calnav),1);calMonth=x.getFullYear()+'-'+pad(x.getMonth()+1);render();return}
-  if(d.caltoday!==undefined){calMonth=todayIso.slice(0,7);calSel=todayIso;calForm=false;calMoveId=null;render();return}
-  if(d.cald){calSel=d.cald;calForm=false;calMoveId=null;render();return}
+  if(d.calnav){const[y,m]=calMonth.split('-').map(Number),x=new Date(y,m-1+(+d.calnav),1);calMonth=x.getFullYear()+'-'+pad(x.getMonth()+1);calWk=null;markForm=false;render();return}
+  if(d.caltoday!==undefined){calMonth=todayIso.slice(0,7);calSel=todayIso;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
+  if(d.cald){calSel=d.cald;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
+  /* hensigt og markeringer */
+  if(d.calwk){calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
+  if(d.wkclose!==undefined){calWk=null;markForm=false;render();return}
+  if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];saveP();render();return}
+  if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;saveP();render();return}
+  if(d.madd){if(d.madd==='inj'){markForm=true;render();const r=$('injreg');if(r)r.focus();return}const ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,d.madd))n++});saveP();if(!n)$('status').textContent=`${MARK[d.madd][0]} er allerede markeret.`;render();return}
+  if(d.injcancel!==undefined){markForm=false;render();return}
+  if(d.injsave!==undefined){const r=$('injreg').value,nt=$('injnote').value.trim(),ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,'inj',r,nt))n++});saveP();markForm=false;if(!n)$('status').textContent=`Skadet (${r}) er allerede markeret.`;render();return}
+  if(d.mdel){const m=marks.find(x=>x.id===d.mdel);if(!m)return;askConfirm(`Er du sikker på, at du vil fjerne markeringen "${MARK[m.type][0]}${m.region?' – '+m.region:''}" den ${shortDate(m.date)}?`,()=>{marks.splice(marks.indexOf(m),1);saveP();render()});return}
+  if(d.mgrp&&calWk){const[type,region]=d.mgrp.split('|'),sun=addDays(calWk,6),rm=marks.filter(m=>m.date>=calWk&&m.date<=sun&&m.type===type&&(m.region||'')===region);askConfirm(`Er du sikker på, at du vil fjerne "${MARK[type][0]}${region?' – '+region:''}" fra hele uge ${isoWeek(calWk)}?`,()=>{rm.forEach(m=>marks.splice(marks.indexOf(m),1));saveP();render()});return}
+  if(d.low){const dt=d.low;if(low[dt]==null){low[dt]='';saveP();render();const t=document.querySelector(`[data-lownote="${dt}"]`);if(t)t.focus()}else if(low[dt].trim())askConfirm('Er du sikker på, at du vil fjerne markeringen og noten?',()=>{delete low[dt];saveP();render()});else{delete low[dt];saveP();render()}return}
   if(d.calform!==undefined){calForm=true;calRep=false;calWeeks=6;render();return}
   if(d.calcancel!==undefined){calForm=false;render();return}
   if(d.calrep!==undefined){calDay=$('calday').value;calRep=!calRep;render();return}
@@ -658,7 +731,7 @@ document.addEventListener('change',ev=>{
 /* ---------- backup ---------- */
 $('exp').addEventListener('click',()=>{
   const photos={};usedPhotos().forEach(id=>{if(photoCache[id])photos[id]=photoCache[id]});
-  const blob=new Blob([JSON.stringify({version:7,plans,activePlan,bank,cal,bw,entries,photos},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:8,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,photos},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='traeningslog-'+todayIso+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
@@ -679,6 +752,8 @@ $('imp').addEventListener('change',async()=>{
       if(Array.isArray(data.bank)){const mb=new Map(bank.map(x=>[x.id,x]));data.bank.filter(x=>x&&x.id&&x.name).forEach(x=>mb.set(x.id,norm(x)));bank.splice(0,bank.length,...mb.values())}
       if(Array.isArray(data.bw)){const mw=new Map(bw.map(x=>[x.id,x]));data.bw.filter(x=>x&&x.id&&x.date&&+x.kg>0).forEach(x=>mw.set(x.id,x));bw.splice(0,bw.length,...mw.values())}
       if(Array.isArray(data.cal)){const mc=new Map(cal.map(x=>[x.id,x]));data.cal.filter(x=>x&&x.id&&x.date).forEach(x=>mc.set(x.id,x));cal.splice(0,cal.length,...mc.values())}
+      Object.assign(wk,obj(data.wk));Object.assign(di,obj(data.di));Object.assign(low,obj(data.low));
+      if(Array.isArray(data.marks)){const mm=new Map(marks.map(x=>[x.id,x]));data.marks.filter(x=>x&&x.id&&x.date&&MARK[x.type]).forEach(x=>mm.set(x.id,x));marks.splice(0,marks.length,...mm.values())}
       if(!plans.length)plans=[{id:uid(),name:'Mit program',days:[]}];if(blank||!plans.find(p=>p.id===activePlan))activePlan=plans.find(p=>p.id===data.activePlan)?data.activePlan:plans[0].id;
       editPlan=activePlan;programs=curPlan().days;what=`${inPl.length} ${inPl.length===1?'program':'programmer'}`;
     }else{
