@@ -116,7 +116,7 @@ button.bankchip{border-style:dashed}
 .dlgbox{background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .dlgbox p{margin:0 0 16px;font-size:17px;font-weight:600}
 .dlgbox .row button{flex:1 1 0;min-height:52px}
-.grip{touch-action:none;cursor:grab;min-width:44px;min-height:44px;display:grid;place-items:center;color:var(--mut);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.grip{touch-action:pan-y;cursor:grab;min-width:44px;min-height:44px;display:grid;place-items:center;color:var(--mut);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .drag-ghost{position:fixed;z-index:20;pointer-events:none;margin:0;list-style:none;background:var(--bg);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.38);transform:scale(1.02);opacity:.97}
 .drag-ghost.item{padding:10px 12px;border:2px solid var(--line)}
 .drag-ghost .ed{display:none}.drag-ghost .grip{color:var(--ink)}
@@ -278,7 +278,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.6.0',APP_DATE='1. dec. 2026';
+const APP_VERSION='15.6.1',APP_DATE='1. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -605,14 +605,24 @@ function dragReorder(){const{li,ul,y}=drag,sibs=[...ul.children].filter(x=>x!==l
   for(const sb of sibs){const r=sb.getBoundingClientRect();if(y<r.top+r.height/2){if(li.nextElementSibling!==sb){ul.insertBefore(li,sb);drag.moved=true}return}}
   const last=sibs[sibs.length-1];if(last&&last.nextElementSibling!==li){last.after(li);drag.moved=true}}
 function dragTick(){if(!drag)return;if(drag.y<80)window.scrollBy(0,-9);else if(drag.y>innerHeight-80)window.scrollBy(0,9);dragReorder();drag.raf=requestAnimationFrame(dragTick)}
-document.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.grip');if(!g)return;ev.preventDefault();const li=g.closest('li');
+function startDrag(g,y,pid){const li=g.closest('li');if(!li||!li.isConnected)return;
   const r=li.getBoundingClientRect(),ghost=li.cloneNode(true);ghost.classList.add('drag-ghost');ghost.style.left=r.left+'px';ghost.style.width=r.width+'px';document.body.appendChild(ghost);
-  const off=Math.min(ev.clientY-r.top,ghost.getBoundingClientRect().height-10);ghost.style.top=(ev.clientY-off)+'px';
+  const off=Math.min(y-r.top,ghost.getBoundingClientRect().height-10);ghost.style.top=(y-off)+'px';
   li.classList.add('drag-ph');li.style.height=ghost.getBoundingClientRect().height+'px';
-  drag={li,ul:li.parentElement,id:g.dataset.grip,y:ev.clientY,pid:ev.pointerId,moved:false,ghost,off};
-  try{g.setPointerCapture(ev.pointerId)}catch(e){}try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}drag.raf=requestAnimationFrame(dragTick)});
-document.addEventListener('pointermove',ev=>{if(drag&&ev.pointerId===drag.pid){drag.y=ev.clientY;drag.ghost.style.top=(ev.clientY-drag.off)+'px';ev.preventDefault()}},{passive:false});
-const dragEnd=ev=>{if(!drag||ev.pointerId!==drag.pid)return;cancelAnimationFrame(drag.raf);const{li,ul,id,moved,ghost}=drag;drag=null;ghost.remove();li.classList.remove('drag-ph');li.style.height='';
+  drag={li,ul:li.parentElement,id:g.dataset.grip,y,pid,moved:false,ghost,off};
+  try{g.setPointerCapture(pid)}catch(e){}try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}drag.raf=requestAnimationFrame(dragTick)}
+/* Flytning starter først, når fingeren har været holdt stille på stregerne i 0,4 sek. Bevæger fingeren sig før, scroller siden som normalt. */
+const HOLD_MS=400,HOLD_TOL=8;let press=null;
+const cancelPress=()=>{if(press){clearTimeout(press.t);press=null}};
+document.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.grip');if(!g)return;
+  if(ev.pointerType==='mouse'){ev.preventDefault();startDrag(g,ev.clientY,ev.pointerId);return}
+  cancelPress();press={g,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,t:setTimeout(()=>{const p=press;press=null;if(p&&!drag)startDrag(p.g,p.y,p.pid)},HOLD_MS)}});
+document.addEventListener('pointermove',ev=>{if(press&&ev.pointerId===press.pid&&Math.hypot(ev.clientX-press.x,ev.clientY-press.y)>HOLD_TOL)cancelPress();
+  if(drag&&ev.pointerId===drag.pid){drag.y=ev.clientY;drag.ghost.style.top=(ev.clientY-drag.off)+'px';ev.preventDefault()}},{passive:false});
+document.addEventListener('touchmove',ev=>{if(drag)ev.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',ev=>{if(ev.target.closest&&ev.target.closest('.grip'))ev.preventDefault()});
+window.addEventListener('scroll',()=>{if(press&&!drag)cancelPress()},{passive:true});
+const dragEnd=ev=>{if(press&&ev.pointerId===press.pid)cancelPress();if(!drag||ev.pointerId!==drag.pid)return;cancelAnimationFrame(drag.raf);const{li,ul,id,moved,ghost}=drag;drag=null;ghost.remove();li.classList.remove('drag-ph');li.style.height='';
   if(moved){const ids=[...ul.children].map(x=>x.dataset.id).filter(Boolean),{p}=findItem(id);if(p){p.items.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));saveP()}}render()};
 document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
 let dlgFn=null;
