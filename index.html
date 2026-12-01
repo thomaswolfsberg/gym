@@ -264,7 +264,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.3',APP_DATE='29. nov. 2026';
+const APP_VERSION='15.5',APP_DATE='29. nov. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -321,8 +321,8 @@ function renderTrain(){
     const done=today.find(e=>same(e.name,it.name)),last=lastBefore(it.name,d),an=analyze(it);
     return `<li class="card ${done?'done':''}" data-id="${it.id}"><div class="crow"><button type="button" class="head" data-open="${it.id}" aria-expanded="${open===it.id}">
       <span class="tick"></span><span class="name">${esc(it.name)}</span>${it.note?`<span class="fnote">${esc(it.note)}</span>`:''}
-      <span>${done?nums(done)+' <span class="meta">· udført</span>':last?nums(last):nums(it)+' <span class="meta">· '+pzTxt(it)+'</span>'}</span>
-      ${!done&&last?`<span class="meta">${pzTxt(last)}${last.uni&&last.order?` · <span style="white-space:nowrap">${ORD[last.order]}</span>`:''}${last.note?` · Note: ${esc(last.note)}`:''}</span><span class="meta" style="font-size:13px">Sidst lavet ${shortDate(last.date)}</span>`:`<span class="meta">${lastLine(last,!!done)}</span>`}${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
+      <span>${done?nums(done)+' <span class="meta">· udført</span>':nums(last||it)}</span>
+      ${(()=>{const s=done||last||it;return s?`<span class="meta">${pzTxt(s)}${s.uni&&s.order?` · <span style="white-space:nowrap">${ORD[s.order]}</span>`:''}${s.note?` · Note: ${esc(s.note)}`:''}</span>`:''})()}<span class="meta" style="font-size:13px">${last?`Sidst lavet ${shortDate(last.date)}`:'Ikke lavet før'}</span>${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
       <div class="ctools"><span class="grip" data-grip="${it.id}" role="button" aria-label="Træk for at flytte"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 1h18M1 7h18M1 13h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></div></div>
       ${(it.photos||[]).some(id=>photoCache[id])?`<div style="padding:0 14px 12px 54px">${thumbs(it.photos)}</div>`:''}
       ${open===it.id?`<div class="ed">${editor('train')}${noteField('dnote','Note til i dag','Tilføj note')}<div class="row"><button class="primary" type="button" data-done="${it.id}">${done?'Gem ændring':'Udført'}</button>${done?`<button class="ghost" type="button" data-undo="${done.id}">Fortryd</button>`:''}</div></div>`:''}</li>`;
