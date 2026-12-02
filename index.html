@@ -161,6 +161,11 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .lowrow textarea{min-height:48px;flex:1}
 .lowb{min-width:48px;min-height:48px;border:2px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:700 22px Archivo,sans-serif;cursor:pointer;padding:0}
 .lowb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.ctip{position:absolute;transform:translate(-50%,calc(-100% - 10px));background:var(--ink);color:var(--bg);font:700 14px Archivo,sans-serif;padding:4px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.ctip.below{transform:translate(-50%,12px)}
+.sesbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.sesbar .primary{flex:0 0 auto;min-height:48px}
+.sesrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -175,6 +180,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 
   <section id="v-train">
     <div id="banner"></div>
+    <div id="sesBox"></div>
     <div class="chips" id="chips"></div>
     <div class="small"><label for="date">Dato</label><input id="date" type="date"></div>
     <ul id="trainList"></ul>
@@ -197,7 +203,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
         <p class="adet" id="adet"></p>
         <div class="chips" id="mchips"></div>
         <p class="msum" id="msum"></p>
-        <div class="fig"><svg id="chart" role="img" aria-label="Udviklingsgraf"></svg></div>
+        <div class="fig"><svg id="chart" role="img" aria-label="Udviklingsgraf"></svg><div class="ctip" id="ctip" hidden></div></div>
         <p class="mnote" id="mnote"></p>
       </div>
       <div id="hist"></div>
@@ -247,6 +253,11 @@ const KE='traeningslog-v1',KP='traeningslog-programmer-v1',KA='traeningslog-akti
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){$('status').textContent='Kunne ikke gemme – telefonens lager er måske fyldt.'}};
 let entries=load(KE,[]),active=load(KA,null),pActive=load(KPA,null);
+/* træningspas med start og slut: {id,date,start,end?} (klokkeslæt i ms); et pas uden end er i gang */
+const KS='traeningslog-pas-v1';let ses=load(KS,[]);if(!Array.isArray(ses))ses=[];const saveS=()=>save(KS,ses);
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())},clock=ts=>hm(ts).replace(':','.');
+const durTxt=ms=>{const m=Math.max(0,Math.round(ms/60000)),h=Math.floor(m/60);return h?`${h} t ${m%60} min`:`${m} min`};
+const runSes=()=>ses.find(s=>!s.end),sesOn=date=>ses.filter(s=>s.date===date).sort((a,b)=>a.start-b.start);
 let store=load(KPL,null);
 if(!store||!Array.isArray(store.plans)||!store.plans.length){const id=uid();store={plans:[{id,name:'Mit program',days:load(KP,[])}],activePlan:id,bank:[]}}
 const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
@@ -278,7 +289,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.6.3',APP_DATE='1. dec. 2026';
+const APP_VERSION='15.7.0',APP_DATE='2. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -325,6 +336,8 @@ const names=()=>[...new Set([...entries.map(e=>e.name),...programs.flatMap(p=>p.
 function renderTrain(){
   const bc=planBanner&&planBanner.date===dateSel()&&cal.find(x=>x.id===planBanner.id),bf=bc&&findDay(bc.planId,bc.dayId);
   $('banner').innerHTML=bf?`<div class="editbar"><div>${dateSel()===todayIso?'I dag':'Den '+shortDate(dateSel())} er der planlagt <b>${esc(bf.d.name)}</b> fra <b>${esc(bf.pl.name)}</b>, som ikke er dit aktive program.</div><div class="row"><button class="primary" type="button" data-banact>Aktivér ${esc(bf.pl.name)}</button><button class="ghost" type="button" data-banno>Ikke nu</button></div></div>`:'';
+  const rs=runSes();
+  $('sesBox').innerHTML=rs?`<div class="sesbar"><b>Startet ${rs.date===todayIso?'':shortDate(rs.date)+' '}${clock(rs.start)}</b><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<div class="sesbar"><button class="ghost" type="button" data-sesstart>Start pas</button></div>`:'';
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
   $('chips').innerHTML=programs.map(p=>`<button type="button" data-prog="${p.id}" aria-pressed="${p.id===active}">${esc(p.name)}</button>`).join('');
   const d=dateSel(),prog=programs.find(p=>p.id===active);
@@ -397,6 +410,7 @@ function series(name){
 }
 function renderChart(name){
   const s=series(name);chartData=s;const sec=entries.some(e=>entKey(e)===name&&e.unit==='sec'),lb=k=>sec&&k==='best'?'Længste sæt':sec&&k==='tot'?'Tid i alt':METRICS[k][0],u=sec&&METRICS[s.m][1]==='reps'?'sek':METRICS[s.m][1];
+  s.u=u;chartSel=-1;$('ctip').hidden=true;
   $('mchips').innerHTML=s.keys.map(k=>`<button type="button" data-metric="${k}" aria-pressed="${k===s.m}">${lb(k)}</button>`).join('');
   const p=s.pts,last=p[p.length-1],first=p[0];
   if(!last){$('msum').textContent='Ingen registrerede sæt endnu.';$('mnote').textContent='';drawChart();return}
@@ -414,8 +428,14 @@ function drawChart(){
   const ticks=tv.map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmtKg(Math.round(v*10)/10)}</text>`).join('');
   const xl=p.length>1?`<text class="ax" x="${x(0)}" y="${H-6}">${shortDate(p[0].d)}</text><text class="ax" x="${x(p.length-1)}" y="${H-6}" text-anchor="end">${shortDate(p[p.length-1].d)}</text>`:`<text class="ax" x="${x(0)}" y="${H-6}" text-anchor="middle">${shortDate(p[0].d)}</text>`;
   svg.innerHTML=ticks+(p.length>1?`<polyline class="ln" points="${p.map((q,i)=>x(i)+','+y(q.v)).join(' ')}"/>`:'')+p.map((q,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl;
+  const tip=$('ctip'),q=p[chartSel];
+  if(!q){tip.hidden=true}else{tip.textContent=`${shortDate(q.d)}: ${fmtKg(q.v)} ${chartData.u}`;tip.hidden=false;const tw=tip.offsetWidth,ty=y(q.v);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x(chartSel)))+'px';tip.style.top=ty+'px';tip.classList.toggle('below',ty<40)}
 }
 const chartRO=new ResizeObserver(drawChart);chartRO.observe($('chart'));
+/* Tryk på et punkt i grafen viser dato og præcist tal. Tryk igen eller et andet sted i grafen skjuler det. */
+let chartSel=-1;
+$('chart').addEventListener('click',ev=>{if(!chartData||!chartData.pts.length)return;const r=$('chart').getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top;let bi=-1,bd=30;
+  $('chart').querySelectorAll('circle.pt').forEach((c,i)=>{const dd=Math.hypot(+c.getAttribute('cx')-mx,+c.getAttribute('cy')-my);if(dd<bd){bd=dd;bi=i}});chartSel=bi===chartSel?-1:bi;drawChart()});
 /* ---------- Træningsanalyse ---------- */
 const medv=a=>{const q=[...a].sort((x,y)=>x-y),m=q.length>>1;return q.length?(q.length%2?q[m]:(q[m-1]+q[m])/2):0};
 function resolveFocus(it){if(it.focus&&FOCUS[it.focus]&&it.focus!=='auto')return it.focus;if(it.unit==='sec')return'end';const r=medv((it.sets||[]).map(x=>+x.reps).filter(x=>x>0));return!r?'hyp':r<=6?'str':r<=15?'hyp':'end'}
@@ -511,7 +531,7 @@ function renderHist(){
 }
 
 /* ---------- Kalender ---------- */
-let calMonth=todayIso.slice(0,7),calSel=todayIso,calForm=false,calRep=false,calWeeks=6,calDay='',calMoveId=null,planBanner=null;
+let calMonth=todayIso.slice(0,7),calSel=todayIso,calForm=false,calRep=false,calWeeks=6,calDay='',calMoveId=null,planBanner=null,sesEdit=null;
 const addDays=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return iso(x)};
 /* ---------- hensigt og markeringer ---------- */
 const INT={build:['Opbygning','#2b6fd6'],maint:['Vedligehold','#d39b00'],deload:['Let / deload','#8a63d2'],test:['Test','#0f9aa6']};
@@ -573,8 +593,14 @@ function renderCal(){
   const es=entries.filter(e=>e.date===calSel).sort((a,b)=>a.ts-b.ts),lbl=trainedLabel(calSel),pls=plansOn(calSel);
   const dt=fmtDate(calSel);
   let panel=`<h2 style="margin:22px 0 4px">${dt[0].toUpperCase()+dt.slice(1)}</h2>`;
-  const tot=sessionTotals(es);
-  if(es.length)panel+=`<div class="calblock done"><div><b>Trænet: ${esc(lbl)}</b><div class="tot">${es.length} ${es.length===1?'øvelse':'øvelser'} · ${tot.sets} sæt · ${tot.reps} reps · ${Math.round(tot.load).toLocaleString('da-DK')} kg${tot.secs?` · ${fmtPause(tot.secs)} holdt`:''}</div>${tot.noBW?'<div class="meta">Registrér din kropsvægt nederst under Kalender for at få kropsvægtsøvelser med i load.</div>':''}</div><ul>${es.map(e=>`<li class="e"><button type="button" class="hname" data-hex="${esc(entKey(e))}">${esc(exName(e))}</button><div>${nums(e)}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>${lowField(calSel)}</div>`;
+  const tot=sessionTotals(es),ss=sesOn(calSel),sdur=ss.filter(s=>s.end).reduce((a,s)=>a+s.end-s.start,0);
+  const sesForm=(id,a,z)=>`<div class="ed" style="border-radius:12px"><div class="bwrow"><div><label for="ses-a">Start</label><input id="ses-a" type="time" value="${a}"></div><div><label for="ses-b">Slut</label><input id="ses-b" type="time" value="${z}"></div></div><div class="row"><button class="primary" type="button" data-sessave="${id}">Gem</button><button class="ghost" type="button" data-sescancel>Annullér</button>${id.startsWith('new:')?'':`<button class="ghost" type="button" data-sesdel="${id}">Slet</button>`}</div></div>`;
+  const sesHtml=ss.map(s=>sesEdit===s.id?sesForm(s.id,hm(s.start),s.end?hm(s.end):'')
+    :`<div class="sesrow"><span>Pas ${clock(s.start)}–${s.end?clock(s.end)+' <span class="meta">· '+durTxt(s.end-s.start)+'</span>':'<span class="meta">i gang</span>'}</span><button class="ghost" type="button" data-sesedit="${s.id}">Ret</button></div>`).join('')
+    /* glemt Start pas: tider kan lægges ind bagefter på en dag med registrerede øvelser */
+    +(es.length&&calSel<=todayIso?(sesEdit==='new:'+calSel?sesForm('new:'+calSel,'',''):`<button class="ghost" type="button" data-sesedit="new:${calSel}">+ Tilføj pas</button>`):'');
+  if(!es.length&&ss.length)panel+=`<div class="calblock">${sesHtml}</div>`;
+  if(es.length)panel+=`<div class="calblock done"><div><b>Trænet: ${esc(lbl)}</b><div class="tot">${es.length} ${es.length===1?'øvelse':'øvelser'} · ${tot.sets} sæt · ${tot.reps} reps · ${Math.round(tot.load).toLocaleString('da-DK')} kg${tot.secs?` · ${fmtPause(tot.secs)} holdt`:''}${sdur?` · ${durTxt(sdur)}`:''}</div>${sesHtml}${tot.noBW?'<div class="meta">Registrér din kropsvægt nederst under Kalender for at få kropsvægtsøvelser med i load.</div>':''}</div><ul>${es.map(e=>`<li class="e"><button type="button" class="hname" data-hex="${esc(entKey(e))}">${esc(exName(e))}</button><div>${nums(e)}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>${lowField(calSel)}</div>`;
   panel+=pls.map(c=>{const f=findDay(c.planId,c.dayId),miss=!es.length&&calSel<todayIso,more=c.series&&cal.filter(x=>x.series===c.series&&x.date>c.date).length;
     return `<div class="calblock ${miss?'miss':''}"><div><b>${f?'Planlagt: '+esc(f.d.name):'Træningsdagen findes ikke længere'}</b>${f?` <span class="meta">· ${esc(f.pl.name)}${f.pl.id===activePlan?'':' (ikke aktivt)'}</span>`:''}${c.series?'<div class="meta">Gentages hver uge</div>':''}${miss?'<div class="meta" style="color:var(--acc)">Ikke gennemført</div>':''}${es.length?'<div class="meta">Gennemført</div>':''}</div>
     ${calMoveId===c.id?`<div><label for="calmovedate">Flyt til dato</label><input id="calmovedate" type="date" value="${c.date}"></div><div class="row"><button class="primary" type="button" data-calmovesave="${c.id}">Gem</button><button class="ghost" type="button" data-calmovecancel>Annullér</button></div>`
@@ -677,6 +703,19 @@ document.addEventListener('click',ev=>{
   if(d.mdel){const m=marks.find(x=>x.id===d.mdel);if(!m)return;askConfirm(`Er du sikker på, at du vil fjerne markeringen "${MARK[m.type][0]}${m.region?' – '+m.region:''}" den ${shortDate(m.date)}?`,()=>{marks.splice(marks.indexOf(m),1);saveP();render()});return}
   if(d.mgrp&&calWk){const[type,region]=d.mgrp.split('|'),sun=addDays(calWk,6),rm=marks.filter(m=>m.date>=calWk&&m.date<=sun&&m.type===type&&(m.region||'')===region);askConfirm(`Er du sikker på, at du vil fjerne "${MARK[type][0]}${region?' – '+region:''}" fra hele uge ${isoWeek(calWk)}?`,()=>{rm.forEach(m=>marks.splice(marks.indexOf(m),1));saveP();render()});return}
   if(d.low){const dt=d.low;if(low[dt]==null){low[dt]='';saveP();render();const t=document.querySelector(`[data-lownote="${dt}"]`);if(t)t.focus()}else if(low[dt].trim())askConfirm('Er du sikker på, at du vil fjerne markeringen og noten?',()=>{delete low[dt];saveP();render()});else{delete low[dt];saveP();render()}return}
+  /* træningspas: start, slut og ret tider */
+  if(d.sesstart!==undefined){if(!runSes()){const now=Date.now();ses.push({id:uid(),date:iso(new Date(now)),start:now});saveS()}render();return}
+  if(d.sesend!==undefined){const s=runSes();if(s){s.end=Date.now();saveS()}render();return}
+  if(d.sesedit){sesEdit=d.sesedit;render();return}
+  if(d.sescancel!==undefined){sesEdit=null;render();return}
+  if(d.sesdel){const s=ses.find(x=>x.id===d.sesdel);if(!s)return;askConfirm(`Er du sikker på, at du vil slette passet ${clock(s.start)}${s.end?'–'+clock(s.end):''} den ${shortDate(s.date)}?`,()=>{ses.splice(ses.indexOf(s),1);saveS();sesEdit=null;render()});return}
+  if(d.sessave){const nw=d.sessave.startsWith('new:'),s=nw?{id:uid(),date:d.sessave.slice(4)}:ses.find(x=>x.id===d.sessave),a=$('ses-a').value,z=$('ses-b').value;if(!s)return;if(!a){$('ses-a').focus();return}if(!z&&(nw||s.end)){$('ses-b').focus();return}
+    const t=(dt,v)=>new Date(dt+'T'+v).getTime(),st=t(s.date,a);let en=z?t(s.date,z):null;if(en!=null&&en===st){$('status').textContent='Sluttid skal være efter starttid.';return}
+    /* sluttid før starttid = passet sluttede efter midnat (næste dag) */
+    if(en!=null&&en<st)en=t(addDays(s.date,1),z);
+    /* pas må ikke overlappe et andet pas (så tiden ikke tælles dobbelt); et pas i gang regnes til nu */
+    const now=Date.now(),hit=ses.find(o=>o.id!==s.id&&st<(o.end||now)&&(en??now)>o.start);if(hit){$('status').textContent=`Passet overlapper passet ${clock(hit.start)}–${hit.end?clock(hit.end):'nu'} den ${shortDate(hit.date)}`;return}
+    s.start=st;if(en!=null)s.end=en;if(nw)ses.push(s);saveS();sesEdit=null;$('status').textContent='';render();return}
   if(d.calform!==undefined){calForm=true;calRep=false;calWeeks=6;render();return}
   if(d.calcancel!==undefined){calForm=false;render();return}
   if(d.calrep!==undefined){calDay=$('calday').value;calRep=!calRep;render();return}
@@ -764,7 +803,7 @@ document.addEventListener('change',ev=>{
 /* ---------- backup ---------- */
 $('exp').addEventListener('click',()=>{
   const photos={};usedPhotos().forEach(id=>{if(photoCache[id])photos[id]=photoCache[id]});
-  const blob=new Blob([JSON.stringify({version:9,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,photos},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:10,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,photos},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='traeningslog-'+todayIso+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
@@ -795,6 +834,7 @@ $('imp').addEventListener('change',async()=>{
       what=`${inP.length} dage`;
     }
     if(!Array.isArray(data)&&data.photos&&typeof data.photos==='object')for(const[id,url]of Object.entries(data.photos)){if(typeof url==='string'&&url.startsWith('data:image/')){photoCache[id]=url;try{await idb.put(id,url)}catch(e){}}}
+    if(!Array.isArray(data)&&Array.isArray(data.ses)){const ms=new Map(ses.map(x=>[x.id,x]));data.ses.filter(x=>x&&x.id&&x.date&&+x.start>0).forEach(x=>ms.set(x.id,x));ses=[...ms.values()];saveS()}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
   }catch(e){$('status').textContent='Filen kunne ikke læses som backup.'}
