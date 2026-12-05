@@ -166,6 +166,9 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .sesbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .sesbar .primary{flex:0 0 auto;min-height:48px}
 .sesrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;fill:none;opacity:.55}
+.agrp{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 0;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.asetd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;margin-top:10px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -182,6 +185,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
     <div id="banner"></div>
     <div id="sesBox"></div>
     <div id="dlBox"></div>
+    <div id="patBox"></div>
     <div class="chips" id="chips"></div>
     <div class="small"><label for="date">Dato</label><input id="date" type="date"></div>
     <ul id="trainList"></ul>
@@ -292,7 +296,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.8.0',APP_DATE='5. dec. 2026';
+const APP_VERSION='15.9.0',APP_DATE='5. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -320,6 +324,8 @@ const FOCUS={auto:'Gæt ud fra reps',str:'Styrke',hyp:'Hypertrofi',end:'Muskulæ
 const GOAL={po:'Progressiv overload',maint:'Vedligeholdelse',rehab:'Genoptræning',deload:'Aflastning (deload)'};
 const editor=mode=>`${mode==='prog'?`<div style="display:grid;gap:12px"><div><label for="f-focus">Fokus</label><select id="f-focus">${Object.entries(FOCUS).map(([k,v])=>`<option value="${k}" ${(draft.focus||'auto')===k?'selected':''}>${v}</option>`).join('')}</select></div>
   <div><label for="f-goal">Mål</label><select id="f-goal"><option value="" ${!GOAL[draft.goal]?'selected':''}>Standard (progressiv overload)</option>${Object.entries(GOAL).map(([k,v])=>`<option value="${k}" ${draft.goal===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
+  <div><label>Kropsregioner</label><div class="chips" style="margin:0">${REG.map(r=>`<button type="button" data-reg="${esc(r)}" aria-pressed="${(draft.regions||[]).includes(r)}">${esc(r)}</button>`).join('')}</div></div>
+  <div><label for="f-grp">Egne grupper</label>${(draft.groups||[]).length?`<div class="chips" style="margin:0 0 6px">${draft.groups.map(g=>`<button type="button" data-rmgrp="${esc(g)}" aria-label="Fjern ${esc(g)}">${esc(g)} ✕</button>`).join('')}</div>`:''}<div class="row"><input id="f-grp" list="f-grp-l" placeholder="F.eks. Bagkæde" autocomplete="off" style="flex:1;width:auto"><button class="ghost" type="button" data-addgrp>Tilføj</button></div><datalist id="f-grp-l">${allGroups().map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div>
   <div><label>Måles i</label><div class="chips" style="margin:0"><button type="button" data-unit="reps" aria-pressed="${draft.unit!=='sec'}">Reps</button><button type="button" data-unit="sec" aria-pressed="${draft.unit==='sec'}">Tid (sek)</button></div></div>
   <div class="chips"><button type="button" data-uni aria-pressed="${!!draft.uni}">${draft.uni?'✓ ':''}Unilateral</button></div>${bwField()}`:''}
   ${(mode==='train'||mode==='prog')&&draft.uni?`<div><label>Rækkefølge</label><div class="chips">${Object.keys(ORD).map(k=>`<button type="button" data-order="${k}" aria-pressed="${draft.order===k}">${ORD[k][0].toUpperCase()+ORD[k].slice(1)}</button>`).join('')}</div></div>`:''}
@@ -354,6 +360,7 @@ function renderTrain(){
   $('sesBox').innerHTML=rs?`<div class="sesbar"><b>Startet ${rs.date===todayIso?'':shortDate(rs.date)+' '}${clock(rs.start)}</b><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<div class="sesbar"><button class="ghost" type="button" data-sesstart>Start pas</button></div>`:'';
   const dlDay=isDeload(dateSel()),dlp=dlDay?dlPct(dateSel()):null;
   $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:'';
+  {const pt=lowPattern();$('patBox').innerHTML=pt.on?`<div class="editbar"><div><b>Flere pas under forventning</b> – mulig utilstrækkelig restitution (${pt.txt}).</div></div>`:''}
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
   $('chips').innerHTML=programs.map(p=>`<button type="button" data-prog="${p.id}" aria-pressed="${p.id===active}">${esc(p.name)}</button>`).join('');
   const d=dateSel(),prog=programs.find(p=>p.id===active);
@@ -416,7 +423,7 @@ function renderPlans(){
 /* ---------- Historik ---------- */
 const METRICS={kg:['Tungeste vægt','kg'],vol:['Volumen','kg'],e1rm:['Estimeret 1RM','kg'],best:['Reps i bedste sæt','reps'],tot:['Reps i alt','reps']};
 const NOTES={kg:'Den højeste vægt i et sæt pr. pas.',vol:'Vægt × reps lagt sammen for alle sæt i passet.',e1rm:'Beregnet ud fra dit bedste sæt med Epley-formlen: vægt × (1 + reps/30). Et estimat, mest præcist ved få reps.',best:'Flest reps i ét sæt pr. pas.',tot:'Alle reps i passet lagt sammen.'};
-let metric=null,chartData=null;
+let metric=null,chartData=null,chartAna=null;
 function series(name){
   const by={};entries.filter(e=>entKey(e)===name).forEach(e=>(by[e.date]=by[e.date]||[]).push(...(e.sets||[]).filter(x=>x.reps!=null)));
   const ds=Object.keys(by).filter(d=>by[d].length).sort(),all=ds.flatMap(d=>by[d]),bw=all.every(x=>!(+x.kg));
@@ -443,9 +450,13 @@ function drawChart(){
   const x=i=>p.length===1?(L+W-R)/2:L+i*(W-L-R)/(p.length-1),y=v=>T+(mx-v)*(H-T-B)/(mx-mn);
   const ticks=tv.map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmtKg(Math.round(v*10)/10)}</text>`).join('');
   const xl=p.length>1?`<text class="ax" x="${x(0)}" y="${H-6}">${shortDate(p[0].d)}</text><text class="ax" x="${x(p.length-1)}" y="${H-6}" text-anchor="end">${shortDate(p[p.length-1].d)}</text>`:`<text class="ax" x="${x(0)}" y="${H-6}" text-anchor="middle">${shortDate(p[0].d)}</text>`;
-  svg.innerHTML=ticks+(p.length>1?`<polyline class="ln" points="${p.map((q,i)=>x(i)+','+y(q.v)).join(' ')}"/>`:'')+p.map((q,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl;
+  const A=chartAna&&chartAna.pts?Object.fromEntries(chartAna.pts.map(q=>[q.d,q])):{},match=!!(chartAna&&chartAna.mkChart===chartData.m),TC={deload:INT.deload[1],test:INT.test[1]};
+  const tr=match&&chartAna.trend?p.map((q,i)=>({i,t:dayNum(q.d)})).filter(o=>o.t>=chartAna.trend.tS&&o.t<=chartAna.trend.tE):[];
+  const tl=tr.length>1?`<polyline class="tl" points="${tr.map(o=>x(o.i)+','+y(chartAna.trend.f(o.t))).join(' ')}"/>`:'';
+  const ptA=q=>{const a=A[q.d],c=a&&TC[a.type],o=match&&a&&!a.inc;return o?` style="fill:var(--bg);stroke:${c||'var(--acc)'};stroke-width:2"`:c?` style="fill:${c}"`:''};
+  svg.innerHTML=ticks+(p.length>1?`<polyline class="ln" points="${p.map((q,i)=>x(i)+','+y(q.v)).join(' ')}"/>`:'')+tl+p.map((q,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"${ptA(q)}><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl;
   const tip=$('ctip'),q=p[chartSel];
-  if(!q){tip.hidden=true}else{tip.textContent=`${shortDate(q.d)}: ${fmtKg(q.v)} ${chartData.u}`;tip.hidden=false;const tw=tip.offsetWidth,ty=y(q.v);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x(chartSel)))+'px';tip.style.top=ty+'px';tip.classList.toggle('below',ty<40)}
+  if(!q){tip.hidden=true}else{tip.textContent=`${shortDate(q.d)}: ${fmtKg(q.v)} ${chartData.u}`+(A[q.d]&&A[q.d].lbl?' · '+A[q.d].lbl:'');tip.hidden=false;const tw=tip.offsetWidth,ty=y(q.v);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x(chartSel)))+'px';tip.style.top=ty+'px';tip.classList.toggle('below',ty<40)}
 }
 const chartRO=new ResizeObserver(drawChart);chartRO.observe($('chart'));
 /* Tryk på et punkt i grafen viser dato og præcist tal. Tryk igen eller et andet sted i grafen skjuler det. */
@@ -457,27 +468,124 @@ const medv=a=>{const q=[...a].sort((x,y)=>x-y),m=q.length>>1;return q.length?(q.
 function resolveFocus(it){if(it.focus&&FOCUS[it.focus]&&it.focus!=='auto')return it.focus;if(it.unit==='sec')return'end';const r=medv((it.sets||[]).map(x=>+x.reps).filter(x=>x>0));return!r?'hyp':r<=6?'str':r<=15?'hyp':'end'}
 const AM={e1rm:['estimeret 1RM','kg',q=>Math.max(...q.map(x=>(+x.kg||0)*(1+(+x.reps||0)/30)))],maxkg:['tungeste vægt','kg',q=>Math.max(...q.map(x=>+x.kg||0))],vol:['volumen','kg',q=>q.reduce((a,x)=>a+(+x.kg||0)*(+x.reps||0),0)],best:['bedste sæt','reps',q=>Math.max(...q.map(x=>+x.reps||0))],tot:['i alt','reps',q=>q.reduce((a,x)=>a+(+x.reps||0),0)]};
 const metricKey=(focus,bw)=>bw?({str:'best',pow:'best'})[focus]||'tot':({str:'e1rm',pow:'maxkg',hyp:'vol',stab:'vol'})[focus]||'tot';
-const A_MIN=6,CHARTKEY={e1rm:'e1rm',maxkg:'kg',vol:'vol',best:'best',tot:'tot'};
+const A_MIN=4,A_SPAN=14,CHARTKEY={e1rm:'e1rm',maxkg:'kg',vol:'vol',best:'best',tot:'tot'};
+/* ---------- Analyse (fra 15.9.0): pastyper fra kalenderen + robust trendlinje over tid ---------- */
+/* indstillinger: periode (uger), mindste relevante ændring (%), grænse for pause (dage) */
+const KAS='traeningslog-analyse-v1';let aset=load(KAS,null);if(!aset||typeof aset!=='object'||Array.isArray(aset))aset={};const saveAS=()=>save(KAS,aset);
+const numD=(v,d)=>v==null||v===''||isNaN(+v)?d:+v;
+const AS=()=>({weeks:Math.max(1,Math.round(numD(aset.weeks,6))),mrae:Math.max(0,numD(aset.mrae,2)),pause:Math.max(1,Math.round(numD(aset.pause,7)))});
+const dayNum=d=>Math.round(new Date(d+'T12:00').getTime()/864e5);
+/* pastype kommer kun fra hensigten på datoen; markeringer (Syg, ↓, Skadet) lægges oven på */
+const PT={build:'normal',maint:'vedl',deload:'deload',test:'test'},PTN={normal:'',vedl:'Vedligehold',deload:'Deload',test:'Test'};
+const ptype=d=>PT[intentOn(d)]||'normal';
+const sickOn=d=>marks.some(m=>m.date===d&&m.type==='sick');
+const injOn=(d,it)=>marks.find(m=>m.date===d&&m.type==='inj'&&(it.regions||[]).includes(m.region))||null;
+/* robust trendlinje (Theil–Sen): medianen af hældningerne mellem alle par af pas */
+function theil(ps){const sl=[];for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)if(ps[j].t!==ps[i].t)sl.push((ps[j].v-ps[i].v)/(ps[j].t-ps[i].t));const b=sl.length?medv(sl):0,a=medv(ps.map(p=>p.v-b*p.t));return t=>a+b*t}
+/* load som i kalenderen (sæt × reps × (kg + kropsvægtsandel × kropsvægt), × 2 ved unilaterale); sekunder: samlet tid; uden load: reps i alt */
+function loadOf(sets,o,it,date){const share=(+(o.bwShare??(it&&it.bwShare))||0)/100,bk=share?bwAt(date):0,mult=o.uni?2:1;let load=0,reps=0;
+  (sets||[]).forEach(x=>{if(x.reps==null)return;reps+=+x.reps||0;load+=((+x.kg||0)+share*bk)*(+x.reps||0)*mult});
+  return o.unit==='sec'?{v:reps,u:'sec'}:load>0?{v:load,u:'kg'}:{v:reps,u:'reps'}}
+const LU={kg:'load',sec:'tid',reps:'reps i alt'};
+/* gentagne ↓: 2 træningsdage i træk ELLER 3 af 5 træningsdage i træk. lowPattern = om det gælder nu; lowPatDates = ↓-dage, der indgår i et mønster */
+function lowPattern(){const td=[...new Set(entries.map(e=>e.date))].filter(d=>d<=todayIso).sort(),l5=td.slice(-5),l2=td.slice(-2);
+  const n=l5.filter(d=>low[d]!=null).length,two=l2.length===2&&l2.every(d=>low[d]!=null);
+  return{on:two||n>=3,txt:two?'↓ 2 træningsdage i træk':`↓ ${n} af de seneste ${l5.length} træningsdage`}}
+function lowPatDates(){const td=[...new Set(entries.map(e=>e.date))].sort(),L=td.map(d=>low[d]!=null),out=new Set();
+  td.forEach((d,i)=>{if(L[i]&&((i&&L[i-1])||(i<td.length-1&&L[i+1])))out.add(d)});
+  for(let i=0;i+5<=td.length;i++){const w=td.slice(i,i+5);if(w.filter(d=>low[d]!=null).length>=3)w.forEach(d=>{if(low[d]!=null)out.add(d)})}
+  return out}
+const pctTxt=x=>(x>=0?'+':'−')+String(Math.abs(Math.round(x*10)/10)).replace('.',',')+' %';
+const spanTxt=(a,b)=>{const w=Math.round((b-a)/7);return w>=1?`${w} ${w===1?'uge':'uger'}`:`${Math.max(1,b-a)} dage`};
 function analyze(it){
-  const focus=resolveFocus(it),goal=GOAL[it.goal]?it.goal:'po',base={focus,goal,guess:!it.focus||it.focus==='auto'};
-  if(focus==='tech')return{...base,st:'off',short:'',txt:'Teknik: øvelsen analyseres ikke.'};
-  const by={};entries.filter(e=>isEx(e,it)).forEach(e=>(by[e.date]=by[e.date]||[]).push(...(e.sets||[]).filter(x=>x.reps!=null)));
+  const focus=resolveFocus(it),goal=GOAL[it.goal]?it.goal:'po',base={focus,goal,guess:!it.focus||it.focus==='auto',pts:[],ts:'off',gs:'off',warns:[],tests:[]};
+  if(focus==='tech')return{...base,st:'off',short:'',line:'Analyseres ikke',txt:'Teknik: øvelsen analyseres ikke.'};
+  const S=AS(),by={},byE={};entries.filter(e=>isEx(e,it)).forEach(e=>{(by[e.date]=by[e.date]||[]).push(...(e.sets||[]).filter(x=>x.reps!=null));(byE[e.date]=byE[e.date]||[]).push(e)});
   const ds=Object.keys(by).filter(d=>by[d].length).sort(),all=ds.flatMap(d=>by[d]);
   const bw=all.length?all.every(x=>!(+x.kg)):!(it.sets||[]).some(x=>+x.kg);
   const mk=metricKey(focus,bw),[mn,mu,mf]=AM[mk],sec=it.unit==='sec'||entries.some(e=>isEx(e,it)&&e.unit==='sec');
   const unit=mu==='reps'?(sec?'sek':'reps'):mu,name=mk==='tot'?(sec?'tid i alt':'reps i alt'):mk==='best'?(sec?'længste sæt':'reps i bedste sæt'):mn;
-  const vals=ds.map(d=>mf(by[d])),res={...base,mk,unit,name,n:vals.length};
-  if(vals.length<A_MIN)return{...res,st:'few',short:'',txt:`For få pas til en vurdering (${vals.length} af ${A_MIN}).`};
-  const v=vals.slice(-10),dif=v.slice(1).map((x,i)=>Math.abs(x-v[i])),sig=1.4826*medv(dif)/Math.SQRT2;
-  const mean=a=>a.reduce((x,y)=>x+y,0)/a.length,r=mean(vals.slice(-3)),p=mean(vals.slice(-6,-3)),thr=Math.max(sig,Math.abs(p)*0.02),ch=r-p;
-  const f=x=>unit==='kg'?fmtKg(Math.round(x*10)/10):String(Math.round(x)),w=`${name[0].toUpperCase()+name.slice(1)}: ${f(p)} → ${f(r)} ${unit} (gennemsnit af 3 pas). Din normale variation er ca. ±${f(sig)} ${unit}.`;
-  const warn=(sh,t)=>({...res,st:'warn',short:sh,txt:t+' '+w}),ok=t=>({...res,st:'ok',short:'',txt:t+' '+w});
-  if(goal==='po')return ch>thr?ok('Fremgang.'):ch<-thr?warn('Fald i '+name,'Fald ud over din normale variation.'):warn('Ingen fremgang i 6 pas','Ingen tydelig fremgang de seneste 6 pas.');
-  if(goal==='maint')return ch<-thr?warn('Fald i '+name,'Fald ud over din normale variation.'):ok('Niveauet holdes.');
-  if(goal==='rehab'){const a1=vals[vals.length-2],a2=vals[vals.length-1],lim=Math.max(2*sig,Math.abs(a1)*0.1);
-    if(a2-a1>lim)return warn('Stort hop sidste pas',`Stort hop sidste pas: ${f(a1)} → ${f(a2)} ${unit}, mere end ${f(lim)} ${unit}.`);
-    return ch<-thr?warn('Fald i '+name,'Fald ud over din normale variation.'):ok('Jævn udvikling.')}
-  return ch>thr?warn('Belastningen stiger','Belastningen stiger, selvom målet er aflastning.'):ok('Belastningen holdes nede.');
+  const fm=x=>unit==='kg'?fmtKg(Math.round(x*10)/10):String(Math.round(x));
+  const lpd=lowPatDates(),pat=lowPattern();
+  const P=ds.map(d=>({d,t:dayNum(d),v:mf(by[d]),type:ptype(d),syg:sickOn(d),low:low[d]!=null,lowPat:lpd.has(d),inj:injOn(d,it),es:byE[d]}));
+  /* efter pause: mere end S.pause dage siden sidste pas, eller Syg / Skadet (øvelsens region) siden sidste pas */
+  P.forEach((p,i)=>{if(!i)return;const a=P[i-1].d;p.pause=p.t-P[i-1].t>S.pause||marks.some(m=>m.date>a&&m.date<p.d&&(m.type==='sick'||(m.type==='inj'&&(it.regions||[]).includes(m.region))))});
+  const tToday=dayNum(todayIso),t0=tToday-7*S.weeks,inW=p=>p.t>=t0&&p.t<=tToday,isTT=p=>p.type==='normal'||p.type==='vedl';
+  const condF=p=>p.syg||p.inj||(p.low&&!p.lowPat);
+  const thrAt=(lv,s)=>Math.max(s,S.mrae/100*Math.abs(lv));
+  /* blokke: efter en deload-blok eller en pause; genopbygningen vurderes på de følgende normale/vedligeholdspas (testpas springes over) */
+  const blocks=[];P.forEach((p,i)=>{
+    if(p.type==='deload'&&(i===P.length-1||P[i+1].type!=='deload')){let k=i;while(k>=0&&P[k].type==='deload')k--;blocks.push({kind:'deload',from:i+1,lvIdx:k+1,d:p.d})}
+    else if(p.type!=='deload'&&p.pause){let k=i-1;while(k>=0&&P[k].type==='test')k--;if(!(k>=0&&P[k].type==='deload'))blocks.push({kind:'pause',from:i,lvIdx:i,d:p.d})}});
+  const followTT=b=>{const out=[];for(let j=b.from;j<P.length;j++){if(P[j].type==='deload')break;if(isTT(P[j]))out.push(j)}return out};
+  /* niveau før en blok = gennemsnit af de 3 seneste normale pas før blokken */
+  const levelBefore=i=>{const q=P.slice(0,Math.max(0,i)).filter(p=>isTT(p)&&!condF(p)).slice(-3);return q.length?q.reduce((a,p)=>a+p.v,0)/q.length:null};
+  /* foreløbig trend til "på niveau": rene pas uden for de første 3 pas i hver genopbygning */
+  const early=new Set();blocks.forEach(b=>followTT(b).slice(0,3).forEach(j=>early.add(j)));
+  const fitClean=ex=>{const C=P.filter((p,i)=>inW(p)&&isTT(p)&&!condF(p)&&!ex(i,p));return{f:C.length>=2?theil(C):null,s:C.length>=3?(()=>{const f=theil(C);return 1.4826*medv(C.map(p=>Math.abs(p.v-f(p.t))))})():0}};
+  let fc=fitClean(i=>early.has(i));
+  const rec=[];blocks.forEach(b=>{const lv=levelBefore(b.lvIdx),c=followTT(b);if(lv==null||!c.length)return;const thr=thrAt(lv,fc.s);let n=0,st='pending',at=null,wait=false;
+    for(const j of c){const p=P[j];if(p.syg&&p.v<lv-thr){wait=true;p.rec='wait';continue}n++;
+      if(p.v>=lv-thr){st='back';at=n;p.rec='back';break}p.rec='pending';if(n>=3){st='fail';break}}
+    if(st==='fail')c.forEach(j=>{if(P[j].rec==='pending')P[j].recDone=true});
+    rec.push({kind:b.kind,d:b.d,lv,st,n,at,wait:wait&&st==='pending'})});
+  /* endelig foreløbig trend: rene pas, undtagen pas under niveau i en igangværende eller afsluttet genopbygning */
+  fc=fitClean((i,p)=>(p.rec==='wait'||p.rec==='pending')&&!p.recDone);
+  const f1=fc.f,sig1=fc.s;
+  /* hvilke pas tæller i trendlinjen */
+  P.forEach(p=>{p.inc=false;if(!inW(p)||p.type==='test')return;
+    if((p.rec==='wait'||p.rec==='pending')&&!p.recDone){p.why=p.rec==='wait'?'syg':'rec';return}
+    const cond=p.type==='deload'||condF(p);
+    if(!cond){p.inc=isTT(p);return}
+    p.inc=f1?p.v>=f1(p.t)-thrAt(f1(p.t),sig1):false;p.why=p.type==='deload'?'deload':p.syg?'syg':p.inj?'inj':'low'});
+  const F=P.filter(p=>p.inc),span=F.length?F[F.length-1].t-F[0].t:0;
+  const lbl=p=>{const t=[PTN[p.type]].filter(Boolean),u=x=>x+': '+(p.inc?'på niveau':'under niveau');
+    if(p.syg)t.push(u('Syg'));if(p.inj)t.push(u('Skadet ('+p.inj.region+')'));if(p.low)t.push(u('↓'));if((p.rec==='wait'||p.rec==='pending')&&!p.inc)t.push(p.rec==='wait'?'Venter: syg':'Efter pause/deload: under niveau');return t.join(' · ')};
+  const pts=P.map(p=>({d:p.d,v:p.v,type:p.type,inc:p.inc,lbl:lbl(p)}));
+  const res={...base,mk,unit,name,n:F.length,pts,mkChart:CHARTKEY[mk]};
+  /* deload: blev forslaget fulgt, og hvor meget lavere var loaden end de 3 seneste normale pas (seneste deload-pas i perioden) */
+  const info=[],warns=[];const dlp=[...P].reverse().find(p=>p.type==='deload'&&inW(p));let dlLine='';
+  const dayLoad=q=>{const e=q.es[q.es.length-1],o={uni:e.uni,unit:e.unit,bwShare:e.bwShare};return loadOf(q.es.flatMap(x=>x.sets||[]),o,it,q.d)};
+  if(dlp){const e=dlp.es[dlp.es.length-1],o={uni:e.uni,unit:e.unit,bwShare:e.bwShare},lg1=loadOf(e.sets,o,it,dlp.d),lg=dayLoad(dlp);
+    const bs=lastNormal(it,dlp.d),src=bs||it;let ps=clone(src.sets||[]);if(bs){const ks=ps.map(x=>x.kg).filter(k=>k!=null).map(Number),mx=Math.max(...ks);if(ks.length&&mx>ks[0])ps.forEach(x=>{if(x.kg!=null)x.kg=mx})}
+    const pl=loadOf(dlSets(ps,dlPct(dlp.d)),o,it,dlp.d),fol=lg1.v<=pl.v+1e-9;
+    const prev=P.filter(q=>q.t<dlp.t&&isTT(q)&&!condF(q)).slice(-3).map(dayLoad).filter(x=>x.u===lg.u);
+    const bf=prev.length?prev.reduce((a,x)=>a+x.v,0)/prev.length:null,lw=bf?(bf-lg.v)/bf*100:null;
+    const lt=lw==null?'':` · ${LU[lg.u]} ${Math.abs(Math.round(lw))} % ${lw>=0?'lavere':'højere'} end før`;
+    dlLine=`Deload ${fol?'fulgt':'ikke fulgt (mere end foreslået)'}${lt}`;info.push(`Deload ${shortDate(dlp.d)}: ${fol?'fulgt':'ikke fulgt (mere end foreslået)'}${lt}.`);if(!fol&&P[P.length-1]===dlp)warns.push('Deload ikke fulgt')}
+  const dlRow=P.length&&P[P.length-1].type==='deload'?dlLine:'';
+  /* niveau tilbage efter deload / pause */
+  let recLine='';const rl=rec.filter(r=>dayNum(r.d)>=t0).pop();
+  if(rl){const k=rl.kind==='deload'?'deload':'pause';
+    if(rl.st==='back'){info.push(`Niveauet er tilbage (${rl.at}. pas efter ${k}).`)}
+    else if(rl.st==='fail'){warns.push('Niveauet ikke tilbage efter 3 pas');info.push(`Niveauet er ikke tilbage efter 3 pas efter ${k} (niveau før: ${fm(rl.lv)} ${unit}).`)}
+    else{recLine=rl.wait&&!rl.n?`Efter ${k}: venter (syg)`:`Efter ${k}: ikke tilbage endnu (${rl.n} af 3)`;info.push(recLine+'.')}}
+  /* tests: kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt), sammenlignet med forrige gyldige test */
+  let prevT=null;const tests=P.filter(p=>p.type==='test').map(p=>{const s=by[p.d],wtd=s.some(x=>+x.kg>0),v=wtd?Math.max(...s.map(x=>(+x.kg||0)*(1+(+x.reps||0)/30))):Math.max(...s.map(x=>+x.reps||0)),u=wtd?'kg':sec?'sek':'reps',nm=wtd?'estimeret 1RM':sec?'længste sæt':'flest reps i ét sæt',fv=wtd?fmtKg(Math.round(v*10)/10):String(Math.round(v));
+    let t;if(p.syg)t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u} (under sygdom – bruges ikke som sammenligning).`;else if(!prevT)t=`Første test (${shortDate(p.d)}): ${nm} ${fv} ${u}.`;else t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u}. ${pctTxt((v-prevT.v)/prevT.v*100)} siden sidste test ${shortDate(prevT.d)}`;
+    if(!p.syg)prevT={d:p.d,v};return t}).slice(-3);
+  if(pat.on)info.push('Flere pas under forventning – mulig utilstrækkelig restitution ('+pat.txt+').');
+  const fin=(st,short,line,txt,ts,gs)=>({...res,tests,st:warns.length&&st!=='off'?'warn':st,short:short||warns[0]||'',warns:short?[short,...warns]:warns,line:short||warns[0]||line,txt:[txt,...info].filter(Boolean).join(' '),ts,gs:gs||ts});
+  if(F.length<A_MIN||span<A_SPAN)return fin('few','',dlRow||recLine||(F.length<A_MIN?`For få pas (${F.length} af ${A_MIN})`:`For få dage (${span} af ${A_SPAN})`),F.length<A_MIN?`For få pas til en vurdering (${F.length} af ${A_MIN}).`:`For få dage til en vurdering: ${F.length} pas over ${span} dage (mindst ${A_SPAN}).`,'few');
+  /* vurdering: ændringen fra første til seneste pas i trendlinjen mod den største af typisk variation og mindste relevante ændring */
+  const f2=theil(F),sig=1.4826*medv(F.map(p=>Math.abs(p.v-f2(p.t)))),tS=F[0].t,tE=F[F.length-1].t,vS=f2(tS),vE=f2(tE),ch=vE-vS,pct=vS?ch/Math.abs(vS)*100:0,thr=thrAt(vS,sig);
+  const ts=ch>thr?'fremgang':ch<-thr?'fald':'niveau',per=spanTxt(tS,tE);
+  const out=P.filter(p=>inW(p)&&!p.inc&&p.type!=='test'),oc={};out.forEach(p=>{const k=p.type==='deload'?'deload':p.syg||p.why==='syg'?'syg':p.inj?'skadet':p.low?'↓':'efter pause/deload';oc[k]=(oc[k]||0)+1});
+  const det=`Trend ${shortDate(F[0].d)} – ${shortDate(F[F.length-1].d)} (${per}): ${fm(vS)} → ${fm(vE)} ${unit} (${pctTxt(pct)}). Typisk variation ±${fm(sig)} ${unit}.`+(out.length?` ${out.length} pas holdt ude af trendlinjen (${Object.entries(oc).map(([k,n])=>n+' '+k).join(', ')}).`:'');
+  Object.assign(res,{pct,trend:{f:f2,tS,tE},sig,thr});
+  const fald=ts==='fald',trendL=`${ts==='fremgang'?'Fremgang':ts==='fald'?'Fald':'På niveau'} ${pctTxt(pct)} (${per})`;
+  if(goal==='po'){if(fald)return fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts,'fald');
+    /* fremgang kun på Normal-pas siden seneste dag med Vedligehold i kalenderen (inden for perioden) */
+    let lm=null;for(let k=0;k<=7*S.weeks;k++){const dd=addDays(todayIso,-k);if(intentOn(dd)==='maint'){lm=dayNum(dd);break}}
+    const N=F.filter(p=>p.type==='normal'&&(lm==null||p.t>lm)),spN=N.length?N[N.length-1].t-N[0].t:0;
+    if(N.length<A_MIN||spN<A_SPAN){const hv=lm!=null;return fin('ok','',dlRow||recLine||(hv?'Vedligehold: niveauet holdes':'For få pas med opbygning'),(hv?`Vedligehold: niveauet holdes. Fremgang vurderes, når der er mindst ${A_MIN} pas med opbygning over mindst ${A_SPAN} dage. `:'For få pas med opbygning til at vurdere fremgang. ')+det,ts,'niveau')}
+    const fN=theil(N),cN=fN(N[N.length-1].t)-fN(N[0].t),thN=thrAt(fN(N[0].t),sig);
+    return cN>thN?fin('ok','',dlRow||recLine||trendL,'Fremgang. '+det,ts,'fremgang'):fin('warn','Ingen fremgang','','Ingen tydelig fremgang i pas med opbygning. '+det,ts,'niveau')}
+  if(goal==='maint')return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||recLine||trendL,'Niveauet holdes. '+det,ts);
+  if(goal==='rehab'){const a1=F[F.length-2].v,a2=F[F.length-1].v,lim=Math.max(2*sig,Math.abs(a1)*0.1);
+    if(a2-a1>lim)return fin('warn','Stort hop sidste pas','',`Stort hop sidste pas: ${fm(a1)} → ${fm(a2)} ${unit}, mere end ${fm(lim)} ${unit}. `+det,ts);
+    return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||recLine||trendL,'Jævn udvikling. '+det,ts)}
+  return ch>thr?fin('warn','Belastningen stiger','','Belastningen stiger, selvom målet er aflastning. '+det,ts):fin('ok','',dlRow||recLine||trendL,'Belastningen holdes nede. '+det,ts);
 }
 const findByName=n=>{for(const d of curPlan().days)for(const it of d.items)if(same(it.name,n))return it;for(const it of bank)if(same(it.name,n))return it;for(const pl of plans)for(const d of pl.days)for(const it of d.items)if(same(it.name,n))return it;return null};
 /* En øvelse er den samme øvelse, også når navnet ændres: registreringer knyttes til øvelsens faste nøgle (ex). */
@@ -505,20 +613,42 @@ function linkEntries(oldIds){let ch=false;
 const keyName=k=>{const it=itemByKey(k);if(it)return it.name;const l=entries.filter(e=>entKey(e)===k).sort((a,b)=>a.date<b.date?-1:1).pop();return l?l.name:k};
 let metricUser=false,amoreOpen=false;
 document.addEventListener('toggle',ev=>{if(ev.target.classList&&ev.target.classList.contains('amore'))amoreOpen=ev.target.open},true);
+/* grupper: kropsregioner, egne grupper, fokus, træningsdag (fra 15.9.0) */
+let agView='reg',agOpen=null,asOpen=false;
+document.addEventListener('toggle',ev=>{if(ev.target.classList&&ev.target.classList.contains('asetd'))asOpen=ev.target.open},true);
+const allGroups=()=>[...new Set(allItems().flatMap(it=>it.groups||[]))].sort((a,b)=>a.localeCompare(b,'da'));
+const GV={reg:'Kropsregioner',grp:'Egne grupper',focus:'Fokus',day:'Træningsdag'};
+function groupData(pl,view){const seen={},uni=[];pl.days.forEach(d=>d.items.forEach(it=>{const k=exKey(it);if(!seen[k]){seen[k]={it,a:analyze(it),days:[]};uni.push(seen[k])}if(!seen[k].days.includes(d.name))seen[k].days.push(d.name)}));
+  const g={};uni.forEach(x=>{const ks=view==='reg'?(x.it.regions||[]):view==='grp'?(x.it.groups||[]):view==='focus'?[FOCUS[x.a.focus]]:x.days;
+    if(!ks.length)(g['Uden gruppe']=g['Uden gruppe']||[]).push(x);else ks.forEach(k=>(g[k]=g[k]||[]).push(x))});
+  return Object.entries(g).sort((a,b)=>a[0]==='Uden gruppe'?1:b[0]==='Uden gruppe'?-1:a[0].localeCompare(b[0],'da'))}
+function groupLine(name,arr){const v=arr.filter(x=>['fremgang','niveau','fald'].includes(x.a.gs)),few=arr.filter(x=>x.a.gs==='few').length;
+  if(!v.length)return`${name}: for få pas (${arr.length} ${arr.length===1?'øvelse':'øvelser'})`;
+  const avg=v.reduce((s,x)=>s+x.a.pct,0)/v.length,c=k=>v.filter(x=>x.a.gs===k).length;
+  return`${name}: ${pctTxt(avg)} i gennemsnit · ${c('fremgang')} fremgang, ${c('niveau')} på niveau, ${c('fald')} fald${few?` (${few} med for få pas)`:''}`}
 function renderAnalysis(){
   const pl=curPlan(),an=pl.days.flatMap(d=>d.items.map(it=>({it,a:analyze(it)}))),ord={warn:0,ok:1,few:2,off:3};an.sort((x,y)=>ord[x.a.st]-ord[y.a.st]);
-  const row=({it,a})=>`<li><button type="button" class="arow" data-aex="${esc(exKey(it))}"><span class="adot ${a.st}"></span><span><b>${esc(it.name)}</b><span class="meta"> · ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gæt)':''} · ${GOAL[a.goal]}</span><br><span class="${a.st==='warn'?'flag':'meta'}">${a.st==='warn'?esc(a.short):a.st==='ok'?'Følger målet':a.st==='few'?`${a.n} af ${A_MIN} pas`:'Analyseres ikke'}</span></span></button></li>`;
-  const w=an.filter(x=>x.a.st==='warn'),rest=an.filter(x=>x.a.st!=='warn');
-  $('analysis').innerHTML=`<h2 style="margin:4px 0 4px">Analyse</h2>`+(an.length?`<p class="meta" style="margin:0 0 6px">${esc(pl.name)}: ${w.length?`${w.length} ${w.length===1?'øvelse kræver':'øvelser kræver'} opmærksomhed.`:'Ingen øvelser kræver opmærksomhed lige nu.'}</p>
+  const row=({it,a})=>`<li><button type="button" class="arow" data-aex="${esc(exKey(it))}"><span class="adot ${a.st}"></span><span><b>${esc(it.name)}</b><span class="meta"> · ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gæt)':''} · ${GOAL[a.goal]}</span><br><span class="${a.st==='warn'?'flag':'meta'}">${esc(a.line)}</span></span></button></li>`;
+  const w=an.filter(x=>x.a.st==='warn'),rest=an.filter(x=>x.a.st!=='warn'),pt=lowPattern(),S=AS();
+  const injW=marks.some(m=>m.type==='inj'&&dayNum(m.date)>=dayNum(todayIso)-7*S.weeks),noReg=[...new Set(an.filter(x=>!(x.it.regions||[]).length).map(x=>exKey(x.it)))].length;
+  const gd=groupData(pl,agView);
+  $('analysis').innerHTML=`<h2 style="margin:4px 0 4px">Analyse</h2>`+(pt.on?`<p class="flag" style="margin:0 0 6px">Flere pas under forventning – mulig utilstrækkelig restitution (${pt.txt}).</p>`:'')
+    +(injW&&noReg?`<p class="meta" style="margin:0 0 6px">${noReg} ${noReg===1?'øvelse har':'øvelser har'} ingen kropsregion og kan ikke kobles til skaden.</p>`:'')
+    +(an.length?`<h3 style="margin:10px 0 4px">Grupper</h3><div class="chips" style="margin-bottom:6px">${Object.entries(GV).map(([k,l])=>`<button type="button" data-agv="${k}" aria-pressed="${agView===k}">${l}</button>`).join('')}</div>
+    <ul class="alist">${gd.map(([g,arr])=>`<li><button type="button" class="agrp" data-agrp="${esc(g)}" aria-expanded="${agOpen===g}">${esc(groupLine(g,arr))}</button>${agOpen===g?`<ul class="alist" style="margin-left:14px">${arr.map(x=>row({it:x.it,a:x.a})).join('')}</ul>`:''}</li>`).join('')}</ul>
+    <h3 style="margin:14px 0 4px">Øvelser</h3><p class="meta" style="margin:0 0 6px">${esc(pl.name)}: ${w.length?`${w.length} ${w.length===1?'øvelse kræver':'øvelser kræver'} opmærksomhed.`:'Ingen øvelser kræver opmærksomhed lige nu.'}</p>
     ${w.length?`<ul class="alist">${w.map(row).join('')}</ul>`:''}${rest.length?`<details class="amore" ${amoreOpen?'open':''}><summary>Vis ${w.length?'resten af ':''}øvelserne (${rest.length})</summary><ul class="alist">${rest.map(row).join('')}</ul></details>`:''}`
     :'<p class="meta">Der er ingen øvelser i dit aktive program.</p>')+
+    `<details class="asetd" ${asOpen?'open':''}><summary>Indstillinger for analysen</summary><div class="bwrow">${[['weeks','Periode (uger)',S.weeks],['mrae','Mindste relevante ændring (%)',S.mrae],['pause','Grænse for pause (dage)',S.pause]].map(([k,l,v])=>`<div><label for="as-${k}">${l}</label><input id="as-${k}" inputmode="decimal" data-aset="${k}" value="${String(v).replace('.',',')}"></div>`).join('')}</div></details>`+
     `<button class="ghost" type="button" data-copyai style="margin-top:10px">Kopiér til Claude</button><textarea id="aiText" readonly hidden style="margin-top:8px;min-height:160px"></textarea>`;
 }
 function aiSummary(){const pl=curPlan(),L=[`Træningsanalyse fra min træningslog (${fmtDate(todayIso)})`,`Aktivt program: ${pl.name}`,'',
-  `Appens regler: Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). En øvelse vurderes først efter ${A_MIN} pas. Gennemsnittet af de seneste 3 pas sammenlignes med de 3 før, målt mod min normale variation fra pas til pas. Appens egen vurdering tager ikke højde for hensigt og markeringer. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`,''];
-  pl.days.forEach(d=>{L.push(`## ${d.name}`);d.items.forEach(it=>{const a=analyze(it);L.push(`- ${it.name} | Fokus: ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gættet ud fra reps)':''} | Mål: ${GOAL[a.goal]}${it.uni?' | Unilateral':''}${it.unit==='sec'?' | Måles i sekunder':''}`);L.push(`  Vurdering: ${a.txt}`);
+  `Appens regler (fra 15.9.0): Hvert pas får en type ud fra kalenderen: Normal (Opbygning eller ingen hensigt), Vedligehold, Deload eller Test. Syg, Skadet (kropsregion) og ↓ lægges oven på. Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). Udviklingen regnes som en robust trendlinje (Theil–Sen) over de seneste ${AS().weeks} uger gennem normale pas og vedligeholdspas. Deload-, syg-, skadet- og ↓-pas tæller kun med, hvis de ligger på niveau; testpas aldrig. ↓-pas, der indgår i et mønster (2 træningsdage i træk eller 3 af 5 træningsdage i træk), tæller med. En vurdering kræver mindst ${A_MIN} pas over mindst ${A_SPAN} dage. Ændringen regnes fra første til seneste pas i trendlinjen og vurderes mod den største af min typiske variation omkring trendlinjen og en mindste relevante ændring på ${String(AS().mrae).replace('.',',')} %. Fald vurderes på alle pas i trendlinjen; fremgang kun på pas med opbygning siden seneste dag med Vedligehold i kalenderen. Ved genoptræning markeres også et stort hop fra pas til pas. Deload vurderes på, om forslaget blev fulgt, og hvor meget lavere loaden var end de 3 seneste normale pas. Efter deload og efter pause (mere end ${AS().pause} dage, eller Syg/Skadet siden sidste pas) vurderes, om niveauet er tilbage inden for 3 pas; pas under niveau i mellemtiden holdes ude af trendlinjen uden advarsel. Tests måles i kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt) og sammenlignes med forrige gyldige test. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`,''];
+  pl.days.forEach(d=>{L.push(`## ${d.name}`);d.items.forEach(it=>{const a=analyze(it);L.push(`- ${it.name} | Fokus: ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gættet ud fra reps)':''} | Mål: ${GOAL[a.goal]}${it.uni?' | Unilateral':''}${it.unit==='sec'?' | Måles i sekunder':''}${(it.regions||[]).length?' | Regioner: '+it.regions.join(', '):''}${(it.groups||[]).length?' | Grupper: '+it.groups.join(', '):''}`);L.push(`  Vurdering: ${a.txt}`);if(a.tests.length)L.push('  Tests: '+a.tests.join(' '));
     const es=entries.filter(e=>isEx(e,it)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.ts-y.ts).slice(-6);if(es.length)L.push('  Seneste pas: '+es.map(e=>`${e.date}: ${sumTxt(e)}${dayCtx(e.date)}`).join(' | '));
     const nt=es.filter(e=>e.note).map(e=>`${e.date}: ${e.note}`);if(nt.length)L.push('  Noter: '+nt.join(' | '));if(it.note)L.push('  Fast note: '+it.note)});L.push('')});
+  ['reg','grp'].forEach(v=>{const gd=groupData(pl,v).filter(([g])=>g!=='Uden gruppe');if(gd.length){L.push(`## Grupper: ${GV[v]}`);gd.forEach(([g,arr])=>L.push('- '+groupLine(g,arr)));L.push('')}});
+  {const pt=lowPattern();if(pt.on){L.push('Flere pas under forventning – mulig utilstrækkelig restitution ('+pt.txt+').');L.push('')}}
   L.push('## Hensigt og markeringer (seneste 12 uger)');let any=false;
   for(let s=addDays(monday(todayIso),-77);s<=monday(todayIso);s=addDays(s,7)){const days=Array.from({length:7},(_,i)=>addDays(s,i)),w=INT[wk[s]]?wk[s]:null,own=days.filter(x=>di[x]!=null),ms=marks.filter(m=>m.date>=s&&m.date<=days[6]&&MARK[m.type]).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),lw=days.filter(x=>low[x]!=null);
     if(!w&&!own.length&&!ms.length&&!lw.length)continue;any=true;
@@ -539,9 +669,9 @@ function renderHist(){
   renderAnalysis();
   const f=devSel;$('chartBox').hidden=!f;const fi=f&&(itemByKey(f)||(f.startsWith('n:')?findByName(keyName(f)):null)),fa=fi&&analyze(fi);
   if(!metricUser)metric=fa&&fa.mk?CHARTKEY[fa.mk]:null;
-  $('adet').innerHTML=fa?`<b>${FOCUS[fa.focus]}${fa.guess&&fa.focus!=='tech'?' (gæt ud fra reps)':''} · ${GOAL[fa.goal]}</b><br><span class="${fa.st==='warn'?'flag':''}">${esc(fa.txt)}</span>`:'';
+  $('adet').innerHTML=fa?`<b>${FOCUS[fa.focus]}${fa.guess&&fa.focus!=='tech'?' (gæt ud fra reps)':''} · ${GOAL[fa.goal]}</b><br><span class="${fa.st==='warn'?'flag':''}">${esc(fa.txt)}</span>${fa.tests&&fa.tests.length?`<br><span class="meta">${fa.tests.map(esc).join('<br>')}</span>`:''}`:'';
   if(!f){$('hist').innerHTML='<p class="empty">Når du har registreret træning, kan du følge udviklingen i hver øvelse her.</p>';return}
-  renderChart(f);
+  chartAna=fa||null;renderChart(f);
   const list=entries.filter(e=>entKey(e)===f).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.ts-b.ts);
   $('hist').innerHTML=list.map(e=>`<div class="day"><h3>${fmtDate(e.date)}</h3><ul><li class="e"><div class="name">${esc(exName(e))}</div><div>${nums(e)}</div><div class="meta" style="grid-column:1/-1">${pzTxt(e)}${e.uni&&e.order?` · <span style="white-space:nowrap">${ORD[e.order]}</span>`:''}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li></ul></div>`).join('');
 }
@@ -661,7 +791,7 @@ function openTrain(id){open=id;draft=null;if(!id){clearDraft();return}const{it}=
   draft={name:it.name,unit:it.unit,dnote:td&&td.note||'',sets,pause:src.pause,uni:!!it.uni,pauseSide:src.pauseSide??it.pauseSide??180,order:it.order||src.order||'side'};persistDraft()}
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.lownote){low[t.dataset.lownote]=t.value;saveP();return}if(!draft||!t.dataset.k)return;const k=t.dataset.k;
   if(k==='name'){draft.name=t.value;const m=tab==='train'&&(open==='new'||open==='extra')&&bank.find(b=>same(b.name,t.value));
-    if(m&&draft._bank!==m.id){Object.assign(draft,{sets:clone(m.sets),pause:m.pause,uni:!!m.uni,pauseSide:m.pauseSide??180,order:m.order||'side',note:m.note||'',photos:clone(m.photos||[]),focus:m.focus,goal:m.goal,unit:m.unit,bwShare:m.bwShare,bwPreset:m.bwPreset,bwParts:clone(m.bwParts||{}),_bank:m.id});render();const f=$('x-name');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}}
+    if(m&&draft._bank!==m.id){Object.assign(draft,{sets:clone(m.sets),pause:m.pause,uni:!!m.uni,pauseSide:m.pauseSide??180,order:m.order||'side',note:m.note||'',photos:clone(m.photos||[]),focus:m.focus,goal:m.goal,unit:m.unit,bwShare:m.bwShare,bwPreset:m.bwPreset,bwParts:clone(m.bwParts||{}),regions:clone(m.regions||[]),groups:clone(m.groups||[]),_bank:m.id});render();const f=$('x-name');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}}
   else if(k==='note'||k==='dnote')draft[k]=t.value;
   else if(t.value.trim()===''&&+t.dataset.i>=0)draft.sets[+t.dataset.i][k]=null;
   else dset(+t.dataset.i,k,num(t.value));
@@ -765,6 +895,11 @@ document.addEventListener('click',ev=>{
     try{navigator.clipboard.writeText(txt).then(()=>{$('status').textContent='Kopieret. Sæt teksten ind i en chat i dit Gym App-projekt i Claude.'},fb)}catch(e){fb()}return}
   if(d.bwsave!==undefined){const kg=num($('bwkg').value),dt=$('bwdate').value||todayIso;if(!(kg>0)){$('bwkg').focus();return}const ex=bw.find(x=>x.date===dt);if(ex)ex.kg=kg;else bw.push({id:uid(),date:dt,kg});saveP();$('status').textContent=`Kropsvægt ${fmtKg(kg)} kg gemt for ${shortDate(dt)}.`;render();return}
   if(d.bwdel){const x=bw.find(y=>y.id===d.bwdel);askConfirm(`Er du sikker på, at du vil slette kropsvægten ${fmtKg(x.kg)} kg fra ${shortDate(x.date)}?`,()=>{bw.splice(bw.indexOf(x),1);saveP();render()});return}
+  if(d.reg&&draft){const r=d.reg,a=draft.regions=draft.regions||[];if(a.includes(r))a.splice(a.indexOf(r),1);else a.push(r);persistDraft();render();return}
+  if(d.addgrp!==undefined&&draft){const v=($('f-grp').value||'').trim();if(!v){$('f-grp').focus();return}const ex=allGroups().find(g=>same(g,v))||v,a=draft.groups=draft.groups||[];if(!a.some(g=>same(g,ex)))a.push(ex);persistDraft();render();const f=$('f-grp');if(f)f.focus();return}
+  if(d.rmgrp&&draft){draft.groups=(draft.groups||[]).filter(g=>g!==d.rmgrp);persistDraft();render();return}
+  if(d.agv){agView=d.agv;agOpen=null;render();return}
+  if(d.agrp!==undefined){agOpen=agOpen===d.agrp?null:d.agrp;render();return}
   if(d.unit&&draft){draft.unit=d.unit;persistDraft();render();return}
   if(d.calview){calView=d.calview;calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
   if(d.hex!==undefined){devSel=d.hex;metricUser=false;calView='dev';tab='cal';render();window.scrollTo({top:0});return}
@@ -779,7 +914,7 @@ document.addEventListener('click',ev=>{
   if(d.openextra!==undefined){open='extra';draft={name:'',sets:[{kg:null,reps:null}],pause:90};persistDraft();render();$('x-name').focus();return}
   if(d.savenew!==undefined){const n=draft.name.trim();if(!n){$('x-name').focus();return}
     const prog=programs.find(p=>p.id===active),m=draft._bank&&bank.find(x=>x.id===draft._bank&&same(x.name,n)),it=m||{id:uid()};
-    Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined});['focus','goal','unit','bwShare','bwPreset','bwParts'].forEach(k=>{if(it[k]===undefined)delete it[k]});const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;
+    Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined,regions:(draft.regions||[]).length?clone(draft.regions):undefined,groups:(draft.groups||[]).length?clone(draft.groups):undefined});['focus','goal','unit','bwShare','bwPreset','bwParts','regions','groups'].forEach(k=>{if(it[k]===undefined)delete it[k]});const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;
     if(m)bank.splice(bank.indexOf(m),1);
     prog.items.splice(doneIdx(prog)+1,0,it);saveP();
     $('status').textContent=`${n} er lagt ind i ${prog.name}${m?' fra øvelsesbanken':''}.`;openTrain(it.id);render();return}
@@ -804,12 +939,13 @@ document.addEventListener('click',ev=>{
   if(d.additem){const it={id:uid(),name:'Ny øvelse',sets:[{kg:null,reps:null}],pause:90};dayById(d.additem).items.push(it);saveP();editItem=it.id;draft=clone(it);render();$('p-name').focus();$('p-name').select();return}
   if(d.up||d.down){const{p,i}=findItem(d.up||d.down),j=d.up?i-1:i+1;if(p&&j>=0&&j<p.items.length){[p.items[i],p.items[j]]=[p.items[j],p.items[i]];saveP()}render();return}
   if(d.edit){editItem=editItem===d.edit?null:d.edit;draft=editItem?clone(findItem(editItem).it):null;if(draft&&!draft.order)draft.order='side';render();return}
-  if(d.saveitem){const{it}=findItem(d.saveitem);const n=draft.name.trim();if(!n){$('p-name').focus();return}const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined});['focus','goal','unit','bwShare','bwPreset','bwParts'].forEach(k=>{if(it[k]===undefined)delete it[k]});saveP();editItem=null;render();return}
+  if(d.saveitem){const{it}=findItem(d.saveitem);const n=draft.name.trim();if(!n){$('p-name').focus();return}const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined,regions:(draft.regions||[]).length?clone(draft.regions):undefined,groups:(draft.groups||[]).length?clone(draft.groups):undefined});['focus','goal','unit','bwShare','bwPreset','bwParts','regions','groups'].forEach(k=>{if(it[k]===undefined)delete it[k]});saveP();editItem=null;render();return}
   if(d.delitem){const{it}=findItem(d.delitem);askConfirm(`Er du sikker på, at du vil slette øvelsen "${it.name}"? Din historik for øvelsen bliver ikke slettet.`,()=>{const{p,i}=findItem(d.delitem);if(p){p.items.splice(i,1);saveP()}editItem=draft=null;render()});return}
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.dataset.pname){const p=ED().find(x=>x.id===t.dataset.pname);p.name=t.value.trim()||p.name;saveP();render();return}
+  if(t.dataset.aset){aset[t.dataset.aset]=num(t.value);saveAS();render();return}
   if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
   if(t.dataset.move&&t.value){const{p,i}=findItem(t.dataset.move);const[it]=p.items.splice(i,1);const to=dayById(t.value);to.items.push(it);saveP();
@@ -825,7 +961,7 @@ document.addEventListener('change',ev=>{
 /* ---------- backup ---------- */
 $('exp').addEventListener('click',()=>{
   const photos={};usedPhotos().forEach(id=>{if(photoCache[id])photos[id]=photoCache[id]});
-  const blob=new Blob([JSON.stringify({version:11,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,photos},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:12,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,as:aset,photos},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='traeningslog-'+todayIso+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
@@ -858,6 +994,7 @@ $('imp').addEventListener('change',async()=>{
     if(!Array.isArray(data)&&data.photos&&typeof data.photos==='object')for(const[id,url]of Object.entries(data.photos)){if(typeof url==='string'&&url.startsWith('data:image/')){photoCache[id]=url;try{await idb.put(id,url)}catch(e){}}}
     if(!Array.isArray(data)&&Array.isArray(data.ses)){const ms=new Map(ses.map(x=>[x.id,x]));data.ses.filter(x=>x&&x.id&&x.date&&+x.start>0).forEach(x=>ms.set(x.id,x));ses=[...ms.values()];saveS()}
     if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);saveDL()}
+    if(!Array.isArray(data)&&data.as&&typeof data.as==='object'&&!Array.isArray(data.as)){Object.assign(aset,data.as);saveAS()}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
   }catch(e){$('status').textContent='Filen kunne ikke læses som backup.'}
