@@ -142,6 +142,8 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .cd.plan{border:2px dashed var(--ink);background:none}
 .cd.miss{background:none;border-color:var(--line);color:var(--mut)}
 .cd.miss::after{content:"";position:absolute;bottom:5px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.cd{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cd.sel{outline:3px solid var(--acc);outline-offset:-1px}
 .cd.today span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .cd[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
 .legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:10px 0 4px}
@@ -296,7 +298,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.9.0',APP_DATE='5. dec. 2026';
+const APP_VERSION='15.10.0',APP_DATE='5. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -349,6 +351,12 @@ const dlPct=date=>dlGet(dlKey(date));
 /* sæt og reps/sekunder til nærmeste hele tal (mindst 1), vægt til nærmeste 0,5 kg; de sidste sæt fjernes */
 const dlSets=(sets,p)=>{const n=Math.max(1,Math.round(sets.length*(1-p.s/100)));return sets.slice(0,n).map(x=>({kg:x.kg!=null&&+x.kg>0&&p.k>0?Math.round(+x.kg*(1-p.k/100)*2)/2:x.kg,reps:x.reps!=null&&+x.reps>0?Math.max(1,Math.round(+x.reps*(1-p.r/100))):x.reps}))};
 const dlTxt=p=>`sæt −${p.s} %, vægt −${p.k} %, reps −${p.r} %`;
+/* forslag til deload-procenter (fra 15.10.0): hvert forslag skruer på noget forskelligt; startværdierne kan justeres og nulstilles */
+const DLPRE=[['sets','Færre sæt',50,0,0],['reps','Færre reps',0,0,40],['load','Lettere vægt',0,20,0],['mix','Let kombineret',30,10,20],['hard','Kraftig',50,20,30]];
+const dlPre=id=>{const d=DLPRE.find(x=>x[0]===id);return dlClean((dl.pre&&dl.pre[id])||{s:d[2],k:d[3],r:d[4]})};
+let dlPreOpen=false;document.addEventListener('toggle',ev=>{if(ev.target.classList&&ev.target.classList.contains('dlpred'))dlPreOpen=ev.target.open},true);
+const dlPreBtns=attr=>`<div class="chips" style="margin:0">${DLPRE.map(([id,n])=>{const p=dlPre(id);return `<button type="button" ${attr}="${id}">${n} <small>${p.s}/${p.k}/${p.r}</small></button>`}).join('')}</div>`;
+const dlPreEditor=()=>`<details class="asetd dlpred" ${dlPreOpen?'open':''}><summary>Ret forslagene</summary><p class="meta" style="margin:0 0 6px">Sæt / vægt / reps i % ned.</p>${DLPRE.map(([id,n])=>{const p=dlPre(id);return `<div class="bwrow" style="margin-bottom:8px"><div style="grid-column:1/-1"><b>${n}</b></div>${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([f,l])=>`<div><label for="pre-${id}-${f}">${l}</label><input id="pre-${id}-${f}" inputmode="numeric" data-pre="${id}" data-pref="${f}" value="${p[f]}"></div>`).join('')}</div>`}).join('')}<button class="ghost" type="button" data-prereset>Nulstil forslagene</button></details>`;
 const lastLine=(l,withNums)=>l?`Sidst (${shortDate(l.date)}): ${withNums?sumTxt(l)+' · ':''}${pzTxt(l,true)}${l.uni&&l.order?' · '+ORD[l.order]:''}`+(l.note?` · Note: ${esc(l.note)}`:''):'Ikke lavet før';
 const names=()=>[...new Set([...entries.map(e=>e.name),...programs.flatMap(p=>p.items.map(i=>i.name)),...bank.map(b=>b.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'da'));
 
@@ -695,11 +703,22 @@ const lowField=date=>{const on=low[date]!=null;return `<div class="lowrow"><butt
 const injForm=()=>`<div class="ed" style="border-radius:12px"><div><label for="injreg">Kropsregion</label><select id="injreg">${REG.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div><div><label for="injnote">Note (valgfri)</label><textarea id="injnote" placeholder="F.eks. venstre side, ondt ved pres over hovedet"></textarea></div><div class="row"><button class="primary" type="button" data-injsave>Gem</button><button class="ghost" type="button" data-injcancel>Annullér</button></div></div>`;
 const intChips=(attr,cur)=>`<div class="chips" style="margin:0">${Object.entries(INT).map(([k,[l,c]])=>`<button type="button" ${attr}="${k}" aria-pressed="${cur===k}"><i class="sw" style="background:${c}"></i>${l}</button>`).join('')}<button type="button" ${attr}="${attr==='data-dint'?'none':''}" aria-pressed="${!cur}">Ingen</button></div>`;
 /* procentfelter for deload (dag eller uge) */
-const dlFields=(key,lbl)=>{const p=dlGet(key);return `<div class="calblock"><div><b>Deload</b> <span class="meta">· ${lbl}</span></div><div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([f,l])=>`<div><label for="dl-${f}">${l} (% ned)</label><input id="dl-${f}" inputmode="numeric" data-dlp="${f}" data-dlkey="${key}" value="${p[f]}"></div>`).join('')}</div></div>`};
+const dlFields=(key,lbl)=>{const p=dlGet(key);return `<div class="calblock"><div><b>Deload</b> <span class="meta">· ${lbl}</span></div>${dlPreBtns('data-dlpre="'+key+'" data-dlpreid')}<div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([f,l])=>`<div><label for="dl-${f}">${l} (% ned)</label><input id="dl-${f}" inputmode="numeric" data-dlp="${f}" data-dlkey="${key}" value="${p[f]}"></div>`).join('')}</div>${dlPreEditor()}</div>`};
+/* hensigt for en periode (fra 15.10.0): formular med fra/til, hensigt og ved deload forslag og procenter */
+let perForm=null;
+const perDays=f=>{let a=f.from,b=f.to;if(!a||!b)return[];if(a>b)[a,b]=[b,a];const out=[];for(let x=a;x<=b&&out.length<367;x=addDays(x,1))out.push(x);return out};
+const PERINT=[['build','Opbygning'],['maint','Vedligehold'],['deload','Let / deload'],['test','Test'],['none','Ingen'],['follow','Følg ugens hensigt']];
+function perFormHtml(){const f=perForm,ds=perDays(f),big=ds.length>366,p=dlClean(f),ch=big||!f.int?0:ds.filter(x=>{const c=intentOn(x);if(f.int==='follow'){const w=wk[monday(x)];return di[x]!==undefined&&c!==(INT[w]?w:null)}if(!c)return false;if(c!==f.int)return true;if(f.int==='deload'){const o=dlPct(x);return o.s!==p.s||o.k!==p.k||o.r!==p.r}return false}).length,ok=ds.length&&!big&&f.int;
+  return `<h2 style="margin:22px 0 4px">Hensigt for en periode</h2><div class="calblock"><div class="bwrow"><div><label for="per-from">Fra</label><input id="per-from" type="date" data-perd="from" value="${f.from}"></div><div><label for="per-to">Til</label><input id="per-to" type="date" data-perd="to" value="${f.to}"></div></div>
+  <div><b>Hensigt</b></div><div class="chips" style="margin:0">${PERINT.map(([k,l])=>`<button type="button" data-pint="${k}" aria-pressed="${f.int===k}">${INT[k]?`<i class="sw" style="background:${INT[k][1]}"></i>`:''}${l}</button>`).join('')}</div>
+  ${f.int==='deload'?`<div><b>Deload</b></div>${dlPreBtns('data-ppre')}<div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([k,l])=>`<div><label for="pp-${k}">${l} (% ned)</label><input id="pp-${k}" inputmode="numeric" data-pp="${k}" value="${f[k]}"></div>`).join('')}</div>${dlPreEditor()}`:''}
+  <p class="meta" style="margin:0">${ds.length} ${ds.length===1?'dag':'dage'}${ds.length?`: ${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}`:''}${big?' · Højst 366 dage ad gangen.':''}${!f.int&&!big?' · Vælg en hensigt.':''}${ch?` · ${ch} ${ch===1?'dag har':'dage har'} allerede en hensigt og bliver ændret.`:''}</p>
+  <div class="row"><button class="primary" type="button" data-persave ${ok?'':'disabled'}>Gem</button><button class="ghost" type="button" data-percancel>Annullér</button></div></div>`}
+const perOpen=(a,b)=>{const c=intentOn(a),p=dl.last?dlClean(dl.last):dlPre('sets');perForm={from:a<=b?a:b,to:a<=b?b:a,int:INT[di[a]]||di[a]==='none'?di[a]:(c||null),s:p.s,k:p.k,r:p.r};calWk=null;markForm=false;render();window.scrollTo({top:document.querySelector('[data-perd]')?.getBoundingClientRect().top+scrollY-120||0})};
 function dayMarkPanel(date){
   const it=intentOn(date),own=di[date]!=null,wi=INT[wk[monday(date)]]?wk[monday(date)]:null,ms=marksOn(date),n=isoWeek(date);
   return `<div class="calblock"><div><b>Hensigt</b> <span class="meta">· ${it?INT[it][0]:'Ingen'}${own?' – kun denne dag':wi?' – hele uge '+n:''}</span></div>${intChips('data-dint',it)}
-  <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button></div></div>
+  <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button><button class="ghost" type="button" data-perbtn>Sæt for en periode</button></div></div>
   ${it==='deload'?dlFields(dlKey(date),di[date]==='deload'?'kun denne dag':'hele uge '+n):''}
   <div class="calblock"><b>Markeringer</b>${ms.length?`<ul>${ms.map(m=>`<li class="e"><div>${MARK[m.type][1]} ${MARK[m.type][0]}${m.region?' · '+esc(m.region):''}${m.note?`<div class="dnote">${esc(m.note)}</div>`:''}</div><button class="ghost" type="button" data-mdel="${m.id}">Fjern</button></li>`).join('')}</ul>`:''}
   ${markForm?injForm():`<div class="row">${['rest','sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]}</button>`).join('')}</div>`}</div>`}
@@ -739,7 +758,7 @@ function renderCal(){
     cells+=`<button type="button" class="wkb" data-calwk="${s}" aria-pressed="${calWk===s}" aria-label="Uge ${isoWeek(s)}${wi?', '+INT[wi][0]:''}">${isoWeek(s)}${wi?`<i style="background:${INT[wi][1]}"></i>`:''}</button>`;
     for(let i=0;i<7;i++){const ds=addDays(s,i);if(ds.slice(0,7)!==calMonth){cells+='<span></span>';continue}
       const it=intentOn(ds),ms=marksOn(ds),sy=[...new Set(ms.map(m=>MARK[m.type][1]))].join('')+(low[ds]!=null?'↓':'');
-      cells+=`<button type="button" class="cd ${cellState(ds)} ${ds===todayIso?'today':''}" data-cald="${ds}" aria-pressed="${ds===calSel&&!calWk}" aria-label="${fmtDate(ds)}${it?', '+INT[it][0]:''}${ms.map(m=>', '+MARK[m.type][0]).join('')}${low[ds]!=null?', ikke som tænkt':''}"><span>${+ds.slice(8)}</span>${it?`<i class="ibar" style="background:${INT[it][1]}"></i>`:''}${sy?`<em class="msym" aria-hidden="true">${sy}</em>`:''}</button>`}}
+      cells+=`<button type="button" class="cd ${cellState(ds)} ${ds===todayIso?'today':''}${perForm&&perDays(perForm).includes(ds)?' sel':''}" data-cald="${ds}" aria-pressed="${ds===calSel&&!calWk}" aria-label="${fmtDate(ds)}${it?', '+INT[it][0]:''}${ms.map(m=>', '+MARK[m.type][0]).join('')}${low[ds]!=null?', ikke som tænkt':''}"><span>${+ds.slice(8)}</span>${it?`<i class="ibar" style="background:${INT[it][1]}"></i>`:''}${sy?`<em class="msym" aria-hidden="true">${sy}</em>`:''}</button>`}}
   const es=entries.filter(e=>e.date===calSel).sort((a,b)=>a.ts-b.ts),lbl=trainedLabel(calSel),pls=plansOn(calSel);
   const dt=fmtDate(calSel);
   let panel=`<h2 style="margin:22px 0 4px">${dt[0].toUpperCase()+dt.slice(1)}</h2>`;
@@ -757,7 +776,8 @@ function renderCal(){
     :`<div class="row">${f&&calSel===todayIso&&!es.length?`<button class="primary" type="button" data-caltrain="${c.id}">Træn nu</button>`:''}${f?`<button class="ghost" type="button" data-calmove="${c.id}">Flyt</button>`:''}<button class="ghost" type="button" data-caldel="${c.id}">Slet</button>${more?`<button class="ghost" type="button" data-calseries="${c.id}">Slet denne og senere</button>`:''}</div>`}</div>`}).join('');
   if(!es.length&&!pls.length)panel+=`<p class="meta">${calSel<todayIso?'Ingen træning denne dag.':'Intet planlagt endnu.'}</p>`;
   panel+=dayMarkPanel(calSel);
-  if(calWk)panel=weekPanel(calWk);
+  if(perForm)panel=perFormHtml();
+  else if(calWk)panel=weekPanel(calWk);
   else if(calSel>=todayIso){
     const opts=[curPlan(),...plans.filter(p=>p.id!==activePlan)].filter(p=>p.days.length).map(p=>`<optgroup label="${esc(p.name)}${p.id===activePlan?' (aktivt)':''}">${p.days.map(d=>`<option value="${p.id}|${d.id}" ${calDay===p.id+'|'+d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</optgroup>`).join('');
     panel+=calForm?(opts?`<div class="card" style="margin-top:12px"><div class="ed"><div><label for="calday">Træningsdag</label><select id="calday">${opts}</select></div>
@@ -819,8 +839,19 @@ document.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.grip');
   cancelPress();press={g,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,t:setTimeout(()=>{const p=press;press=null;if(p&&!drag)startDrag(p.g,p.y,p.pid)},HOLD_MS)}});
 document.addEventListener('pointermove',ev=>{if(press&&ev.pointerId===press.pid&&Math.hypot(ev.clientX-press.x,ev.clientY-press.y)>HOLD_TOL)cancelPress();
   if(drag&&ev.pointerId===drag.pid){drag.y=ev.clientY;drag.ghost.style.top=(ev.clientY-drag.off)+'px';ev.preventDefault()}},{passive:false});
-document.addEventListener('touchmove',ev=>{if(drag)ev.preventDefault()},{passive:false});
-document.addEventListener('contextmenu',ev=>{if(ev.target.closest&&ev.target.closest('.grip'))ev.preventDefault()});
+document.addEventListener('touchmove',ev=>{if(drag||csel)ev.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',ev=>{if(ev.target.closest&&ev.target.closest('.grip,.cd'))ev.preventDefault()});
+/* Periode i kalenderen: hold fingeren stille på en dag i 0,4 sek., træk hen over dagene og slip. Bevægelse før da scroller; et kort tryk åbner dagen. */
+let csel=null,cpress=null,cselEat=false;
+const cselMark=()=>{if(!csel)return;const a=csel.a<csel.b?csel.a:csel.b,z=csel.a<csel.b?csel.b:csel.a;document.querySelectorAll('.cd[data-cald]').forEach(c=>c.classList.toggle('sel',c.dataset.cald>=a&&c.dataset.cald<=z))};
+document.addEventListener('pointerdown',ev=>{const c=ev.target.closest&&ev.target.closest('.cd[data-cald]');if(!c)return;if(cpress)clearTimeout(cpress.t);
+  cpress={x:ev.clientX,y:ev.clientY,pid:ev.pointerId,d:c.dataset.cald,el:c,t:setTimeout(()=>{const p=cpress;cpress=null;if(!p)return;csel={a:p.d,b:p.d,pid:p.pid};try{p.el.setPointerCapture(p.pid)}catch(e){}try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}cselMark()},HOLD_MS)}});
+document.addEventListener('pointermove',ev=>{if(cpress&&ev.pointerId===cpress.pid&&Math.hypot(ev.clientX-cpress.x,ev.clientY-cpress.y)>HOLD_TOL){clearTimeout(cpress.t);cpress=null}
+  if(csel&&ev.pointerId===csel.pid){const el=document.elementFromPoint(ev.clientX,ev.clientY),c=el&&el.closest&&el.closest('.cd[data-cald]');if(c&&c.dataset.cald!==csel.b){csel.b=c.dataset.cald;cselMark()}ev.preventDefault()}},{passive:false});
+window.addEventListener('scroll',()=>{if(cpress&&!csel){clearTimeout(cpress.t);cpress=null}},{passive:true});
+const cselEnd=ev=>{if(cpress&&ev.pointerId===cpress.pid){clearTimeout(cpress.t);cpress=null}if(!csel||ev.pointerId!==csel.pid)return;const{a,b}=csel;csel=null;cselEat=true;setTimeout(()=>{cselEat=false},400);if(ev.type==='pointercancel'){render();return}perOpen(a,b)};
+document.addEventListener('pointerup',cselEnd);document.addEventListener('pointercancel',cselEnd);
+document.addEventListener('click',ev=>{if(!cselEat)return;cselEat=false;if(ev.target.closest&&ev.target.closest('.cd[data-cald]')){ev.stopPropagation();ev.preventDefault()}},true);
 window.addEventListener('scroll',()=>{if(press&&!drag)cancelPress()},{passive:true});
 const dragEnd=ev=>{if(press&&ev.pointerId===press.pid)cancelPress();if(!drag||ev.pointerId!==drag.pid)return;cancelAnimationFrame(drag.raf);const{li,ul,id,moved,ghost}=drag;drag=null;ghost.remove();li.classList.remove('drag-ph');li.style.height='';
   if(moved){const ids=[...ul.children].map(x=>x.dataset.id).filter(Boolean),{p}=findItem(id);if(p){p.items.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));saveP()}}render()};
@@ -841,10 +872,20 @@ document.addEventListener('click',ev=>{
   if(d.rmphoto&&draft){const id=d.rmphoto;askConfirm('Er du sikker på, at du vil slette fotoet?',()=>{draft.photos=(draft.photos||[]).filter(x=>x!==id);persistDraft();render()});return}
   /* Kalender */
   if(d.calnav){const[y,m]=calMonth.split('-').map(Number),x=new Date(y,m-1+(+d.calnav),1);calMonth=x.getFullYear()+'-'+pad(x.getMonth()+1);calWk=null;markForm=false;render();return}
-  if(d.caltoday!==undefined){calMonth=todayIso.slice(0,7);calSel=todayIso;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
-  if(d.cald){calSel=d.cald;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
+  if(d.caltoday!==undefined){calMonth=todayIso.slice(0,7);calSel=todayIso;perForm=null;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
+  /* forslag og periode */
+  if(d.dlpreid!==undefined&&d.dlpre){const key=d.dlpre,o=key[0]==='d'?dl.d:dl.w,k=key.slice(2),p=dlPre(b.getAttribute('data-dlpreid')||'');o[k]=p;dl.last={...p};saveDL();render();return}
+  if(d.ppre&&perForm){const p=dlPre(d.ppre);Object.assign(perForm,p);render();return}
+  if(d.prereset!==undefined){askConfirm('Er du sikker på, at du vil nulstille forslagene til startværdierne?',()=>{delete dl.pre;saveDL();render()});return}
+  if(d.perbtn!==undefined){perOpen(calSel,calSel);return}
+  if(d.pint&&perForm){perForm.int=d.pint;render();return}
+  if(d.percancel!==undefined){perForm=null;render();return}
+  if(d.persave!==undefined&&perForm){const f=perForm,ds=perDays(f);if(!ds.length||ds.length>366||!f.int)return;const p=dlClean(f);
+    ds.forEach(x=>{if(f.int==='follow')delete di[x];else di[x]=f.int;if(f.int==='deload')dl.d[x]={...p}});if(f.int==='deload'){dl.last={...p};saveDL()}saveP();
+    $('status').textContent=`Hensigt sat for ${ds.length} ${ds.length===1?'dag':'dage'} (${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}).`;perForm=null;render();return}
+  if(d.cald){calSel=d.cald;perForm=null;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
   /* hensigt og markeringer */
-  if(d.calwk){calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
+  if(d.calwk){perForm=null;calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
   if(d.wkclose!==undefined){calWk=null;markForm=false;render();return}
   if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];if(d.wint==='deload'&&!dl.w[calWk]){dl.w[calWk]=dlClean(dl.last||DL0);saveDL()}saveP();render();return}
   if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;if(di[calSel]==='deload'&&!dl.d[calSel]){dl.d[calSel]=dlClean(dl.last||DL0);saveDL()}saveP();render();return}
@@ -946,6 +987,9 @@ document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.dataset.pname){const p=ED().find(x=>x.id===t.dataset.pname);p.name=t.value.trim()||p.name;saveP();render();return}
   if(t.dataset.aset){aset[t.dataset.aset]=num(t.value);saveAS();render();return}
+  if(t.dataset.pre&&t.dataset.pref){dl.pre=obj(dl.pre);const p=dlPre(t.dataset.pre);p[t.dataset.pref]=num(t.value);dl.pre[t.dataset.pre]=dlClean(p);saveDL();render();return}
+  if(t.dataset.perd&&perForm){perForm[t.dataset.perd]=t.value;render();return}
+  if(t.dataset.pp&&perForm){perForm[t.dataset.pp]=dlClean({...perForm,[t.dataset.pp]:num(t.value)})[t.dataset.pp];render();return}
   if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
   if(t.dataset.move&&t.value){const{p,i}=findItem(t.dataset.move);const[it]=p.items.splice(i,1);const to=dayById(t.value);to.items.push(it);saveP();
@@ -993,7 +1037,7 @@ $('imp').addEventListener('change',async()=>{
     }
     if(!Array.isArray(data)&&data.photos&&typeof data.photos==='object')for(const[id,url]of Object.entries(data.photos)){if(typeof url==='string'&&url.startsWith('data:image/')){photoCache[id]=url;try{await idb.put(id,url)}catch(e){}}}
     if(!Array.isArray(data)&&Array.isArray(data.ses)){const ms=new Map(ses.map(x=>[x.id,x]));data.ses.filter(x=>x&&x.id&&x.date&&+x.start>0).forEach(x=>ms.set(x.id,x));ses=[...ms.values()];saveS()}
-    if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);saveDL()}
+    if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(data.dl.pre&&typeof data.dl.pre==='object'){dl.pre=Object.assign(obj(dl.pre),data.dl.pre)}if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);saveDL()}
     if(!Array.isArray(data)&&data.as&&typeof data.as==='object'&&!Array.isArray(data.as)){Object.assign(aset,data.as);saveAS()}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
