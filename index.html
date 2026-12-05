@@ -181,6 +181,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
   <section id="v-train">
     <div id="banner"></div>
     <div id="sesBox"></div>
+    <div id="dlBox"></div>
     <div class="chips" id="chips"></div>
     <div class="small"><label for="date">Dato</label><input id="date" type="date"></div>
     <ul id="trainList"></ul>
@@ -261,6 +262,8 @@ const runSes=()=>ses.find(s=>!s.end),sesOn=date=>ses.filter(s=>s.date===date).so
 let store=load(KPL,null);
 if(!store||!Array.isArray(store.plans)||!store.plans.length){const id=uid();store={plans:[{id,name:'Mit program',days:load(KP,[])}],activePlan:id,bank:[]}}
 const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
+/* deload-procenter: w = pr. uge (mandag), d = pr. dag (egen hensigt), last = sidst brugte; s/k/r = sæt/vægt/reps i % ned */
+const KDL='traeningslog-deload-v1';let dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);const saveDL=()=>save(KDL,dl);
 let plans=store.plans,activePlan=store.activePlan;const bank=Array.isArray(store.bank)?store.bank:[],cal=Array.isArray(store.cal)?store.cal:[],bw=Array.isArray(store.bw)?store.bw:[];
 /* hensigt pr. uge (mandag → nøgle), egen hensigt pr. dag, markeringer (fridag/syg/skadet) og pas der ikke blev som tænkt (dato → note) */
 const wk=obj(store.wk),di=obj(store.di),marks=Array.isArray(store.marks)?store.marks:[],low=obj(store.low);
@@ -289,7 +292,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.7.0',APP_DATE='2. dec. 2026';
+const APP_VERSION='15.8.0',APP_DATE='5. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -298,9 +301,10 @@ $('date').value=todayIso;
 const dateSel=()=>$('date').value||todayIso;
 
 /* ---------- kladde under Træn ---------- */
-const persistDraft=()=>{if(tab==='train'&&open&&draft)save(KD,{open,draft,date:dateSel(),prog:active})};
+const dlSig=date=>isDeload(date)?JSON.stringify(dlPct(date)):'';
+const persistDraft=()=>{if(tab==='train'&&open&&draft)save(KD,{open,draft,date:dateSel(),prog:active,dl:dlSig(dateSel())})};
 const clearDraft=()=>{try{localStorage.removeItem(KD)}catch(e){}};
-function restoreDraft(){if(open)return;if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;const s=load(KD,null);if(!s||!s.draft||s.date!==dateSel()||s.prog!==active)return;if(s.open==='extra'||s.open==='new'||findItem(s.open).it){open=s.open;draft=s.draft}}
+function restoreDraft(){if(open)return;if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;const s=load(KD,null);if(!s||!s.draft||s.date!==dateSel()||s.prog!==active)return;if((s.dl||'')!==dlSig(s.date)){clearDraft();return}if(s.open==='extra'||s.open==='new'||findItem(s.open).it){open=s.open;draft=s.draft}}
 
 /* ---------- felter ---------- */
 const stp=(i,k,v,st,m)=>`<div class="step"><button type="button" data-step="-${st}" data-i="${i}" data-k="${k}" aria-label="Mindre">−</button><input data-i="${i}" data-k="${k}" inputmode="${m}" aria-label="${k==='kg'?'Vægt':k==='reps'?'Reps':'Pause'}" value="${v==null||v===''?'':k==='kg'||k==='bwShare'?fmtKg(v):Math.round(+v||0)}"><button type="button" data-step="${st}" data-i="${i}" data-k="${k}" aria-label="Mere">+</button></div>`;
@@ -329,6 +333,16 @@ const nameField=(id,ph)=>`<div><label for="${id}">Øvelse</label><input id="${id
 const dget=(i,k)=>i===-1?draft.pause:i===-2?draft.pauseSide:i===-3?(+draft.bwShare||0):draft.sets[i][k];
 const dset=(i,k,v)=>{if(i===-3){draft.bwShare=Math.max(0,Math.min(100,Math.round(v*10)/10));return}v=k==='kg'?Math.round(v*100)/100:Math.round(v);if(i===-1)draft.pause=v;else if(i===-2)draft.pauseSide=v;else draft.sets[i][k]=v};
 const lastBefore=(it,date)=>entries.filter(e=>isEx(e,it)&&e.date<date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop();
+/* Deload: et pas er deload, når datoens hensigt er Let / deload. Deload-pas springes over, når felter og tal udfyldes. */
+const isDeload=date=>intentOn(date)==='deload';
+const lastNormal=(it,date)=>entries.filter(e=>isEx(e,it)&&e.date<date&&!isDeload(e.date)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop();
+const DL0={s:0,k:0,r:0},dlClean=o=>({s:Math.max(0,Math.min(100,Math.round(+(o||{}).s||0))),k:Math.max(0,Math.min(100,Math.round(+(o||{}).k||0))),r:Math.max(0,Math.min(100,Math.round(+(o||{}).r||0)))});
+const dlKey=date=>di[date]==='deload'?'d:'+date:'w:'+monday(date);
+const dlGet=key=>{const[t,k]=[key[0],key.slice(2)],o=(t==='d'?dl.d:dl.w)[k];return dlClean(o||dl.last||DL0)};
+const dlPct=date=>dlGet(dlKey(date));
+/* sæt og reps/sekunder til nærmeste hele tal (mindst 1), vægt til nærmeste 0,5 kg; de sidste sæt fjernes */
+const dlSets=(sets,p)=>{const n=Math.max(1,Math.round(sets.length*(1-p.s/100)));return sets.slice(0,n).map(x=>({kg:x.kg!=null&&+x.kg>0&&p.k>0?Math.round(+x.kg*(1-p.k/100)*2)/2:x.kg,reps:x.reps!=null&&+x.reps>0?Math.max(1,Math.round(+x.reps*(1-p.r/100))):x.reps}))};
+const dlTxt=p=>`sæt −${p.s} %, vægt −${p.k} %, reps −${p.r} %`;
 const lastLine=(l,withNums)=>l?`Sidst (${shortDate(l.date)}): ${withNums?sumTxt(l)+' · ':''}${pzTxt(l,true)}${l.uni&&l.order?' · '+ORD[l.order]:''}`+(l.note?` · Note: ${esc(l.note)}`:''):'Ikke lavet før';
 const names=()=>[...new Set([...entries.map(e=>e.name),...programs.flatMap(p=>p.items.map(i=>i.name)),...bank.map(b=>b.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'da'));
 
@@ -338,6 +352,8 @@ function renderTrain(){
   $('banner').innerHTML=bf?`<div class="editbar"><div>${dateSel()===todayIso?'I dag':'Den '+shortDate(dateSel())} er der planlagt <b>${esc(bf.d.name)}</b> fra <b>${esc(bf.pl.name)}</b>, som ikke er dit aktive program.</div><div class="row"><button class="primary" type="button" data-banact>Aktivér ${esc(bf.pl.name)}</button><button class="ghost" type="button" data-banno>Ikke nu</button></div></div>`:'';
   const rs=runSes();
   $('sesBox').innerHTML=rs?`<div class="sesbar"><b>Startet ${rs.date===todayIso?'':shortDate(rs.date)+' '}${clock(rs.start)}</b><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<div class="sesbar"><button class="ghost" type="button" data-sesstart>Start pas</button></div>`:'';
+  const dlDay=isDeload(dateSel()),dlp=dlDay?dlPct(dateSel()):null;
+  $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:'';
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
   $('chips').innerHTML=programs.map(p=>`<button type="button" data-prog="${p.id}" aria-pressed="${p.id===active}">${esc(p.name)}</button>`).join('');
   const d=dateSel(),prog=programs.find(p=>p.id===active);
@@ -345,11 +361,11 @@ function renderTrain(){
   if(!prog){$('trainList').innerHTML='<li class="empty">Du har ingen dage i dit program endnu. Opret dem under <b>Program</b>.</li>'}
   else if(!prog.items.length){$('trainList').innerHTML='<li class="empty">Der er ingen øvelser på denne dag endnu. Tryk <b>+ Ny øvelse</b> nedenfor, eller tilføj dem under <b>Program</b>.</li>'}
   else $('trainList').innerHTML=prog.items.map((it,ix)=>{
-    const done=today.find(e=>isEx(e,it)),last=lastBefore(it,d),an=analyze(it);
+    const done=today.find(e=>isEx(e,it)),last=lastBefore(it,d),base=lastNormal(it,d)||it,an=analyze(it),shown=dlDay?{...base,sets:dlSets(base.sets||[],dlp)}:base;
     return `<li class="card ${done?'done':''}" data-id="${it.id}"><div class="crow"><button type="button" class="head" data-open="${it.id}" aria-expanded="${open===it.id}">
       <span class="tick"></span><span class="name">${esc(it.name)}</span>${it.note?`<span class="fnote">${esc(it.note)}</span>`:''}
-      <span>${done?nums(done)+' <span class="meta">· udført</span>':nums(last||it)}</span>
-      ${(()=>{const s=done||last||it;return s?`<span class="meta">${pzTxt(s)}${s.uni&&s.order?` · <span style="white-space:nowrap">${ORD[s.order]}</span>`:''}${s.note?` · Note: ${esc(s.note)}`:''}</span>`:''})()}<span class="meta" style="font-size:13px">${last?`Sidst lavet ${shortDate(last.date)}`:'Ikke lavet før'}</span>${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
+      <span>${done?nums(done)+' <span class="meta">· udført</span>':nums(shown)}</span>
+      ${(()=>{const s=done||base;return s?`<span class="meta">${pzTxt(s)}${s.uni&&s.order?` · <span style="white-space:nowrap">${ORD[s.order]}</span>`:''}${s.note?` · Note: ${esc(s.note)}`:''}</span>`:''})()}<span class="meta" style="font-size:13px">${last?`Sidst lavet ${shortDate(last.date)}`:'Ikke lavet før'}</span>${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
       <div class="ctools"><span class="grip" data-grip="${it.id}" role="button" aria-label="Træk for at flytte"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 1h18M1 7h18M1 13h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></div></div>
       ${(it.photos||[]).some(id=>photoCache[id])?`<div style="padding:0 14px 12px 54px">${thumbs(it.photos)}</div>`:''}
       ${open===it.id?`<div class="ed">${editor('train')}${noteField('dnote','Note til i dag','Tilføj note')}<div class="row"><button class="primary" type="button" data-done="${it.id}">${done?'Gem ændring':'Udført'}</button>${done?`<button class="ghost" type="button" data-undo="${done.id}">Fortryd</button>`:''}</div></div>`:''}</li>`;
@@ -548,10 +564,13 @@ let calWk=null,markForm=false;
 const lowField=date=>{const on=low[date]!=null;return `<div class="lowrow"><button type="button" class="lowb" data-low="${date}" aria-pressed="${on}" aria-label="Passet blev ikke som tænkt">↓</button>${on?`<textarea data-lownote="${date}" placeholder="Hvad skete der?" aria-label="Hvad skete der?">${esc(low[date])}</textarea>`:''}</div>`};
 const injForm=()=>`<div class="ed" style="border-radius:12px"><div><label for="injreg">Kropsregion</label><select id="injreg">${REG.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div><div><label for="injnote">Note (valgfri)</label><textarea id="injnote" placeholder="F.eks. venstre side, ondt ved pres over hovedet"></textarea></div><div class="row"><button class="primary" type="button" data-injsave>Gem</button><button class="ghost" type="button" data-injcancel>Annullér</button></div></div>`;
 const intChips=(attr,cur)=>`<div class="chips" style="margin:0">${Object.entries(INT).map(([k,[l,c]])=>`<button type="button" ${attr}="${k}" aria-pressed="${cur===k}"><i class="sw" style="background:${c}"></i>${l}</button>`).join('')}<button type="button" ${attr}="${attr==='data-dint'?'none':''}" aria-pressed="${!cur}">Ingen</button></div>`;
+/* procentfelter for deload (dag eller uge) */
+const dlFields=(key,lbl)=>{const p=dlGet(key);return `<div class="calblock"><div><b>Deload</b> <span class="meta">· ${lbl}</span></div><div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([f,l])=>`<div><label for="dl-${f}">${l} (% ned)</label><input id="dl-${f}" inputmode="numeric" data-dlp="${f}" data-dlkey="${key}" value="${p[f]}"></div>`).join('')}</div></div>`};
 function dayMarkPanel(date){
   const it=intentOn(date),own=di[date]!=null,wi=INT[wk[monday(date)]]?wk[monday(date)]:null,ms=marksOn(date),n=isoWeek(date);
   return `<div class="calblock"><div><b>Hensigt</b> <span class="meta">· ${it?INT[it][0]:'Ingen'}${own?' – kun denne dag':wi?' – hele uge '+n:''}</span></div>${intChips('data-dint',it)}
   <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button></div></div>
+  ${it==='deload'?dlFields(dlKey(date),di[date]==='deload'?'kun denne dag':'hele uge '+n):''}
   <div class="calblock"><b>Markeringer</b>${ms.length?`<ul>${ms.map(m=>`<li class="e"><div>${MARK[m.type][1]} ${MARK[m.type][0]}${m.region?' · '+esc(m.region):''}${m.note?`<div class="dnote">${esc(m.note)}</div>`:''}</div><button class="ghost" type="button" data-mdel="${m.id}">Fjern</button></li>`).join('')}</ul>`:''}
   ${markForm?injForm():`<div class="row">${['rest','sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]}</button>`).join('')}</div>`}</div>`}
 function weekPanel(mon){
@@ -559,6 +578,7 @@ function weekPanel(mon){
   marks.filter(m=>m.date>=mon&&m.date<=sun&&MARK[m.type]).forEach(m=>{const k=m.type+'|'+(m.region||'');(grp[k]=grp[k]||{type:m.type,region:m.region,n:0}).n++});
   return `<h2 style="margin:22px 0 4px">Uge ${n} <span class="meta" style="font-weight:500">· ${shortDate(mon)} – ${shortDate(sun)}</span></h2>
   <div class="calblock"><b>Hensigt for ugen</b>${intChips('data-wint',w)}${own?`<p class="meta" style="margin:0">${own} ${own===1?'dag':'dage'} i ugen har egen hensigt og følger ikke ugen.</p>`:''}</div>
+  ${w==='deload'?dlFields('w:'+mon,'hele uge '+n):''}
   <div class="calblock"><b>Markeringer for hele ugen</b>${Object.keys(grp).length?`<ul>${Object.entries(grp).map(([k,g])=>`<li class="e"><div>${MARK[g.type][1]} ${MARK[g.type][0]}${g.region?' · '+esc(g.region):''} <span class="meta">· ${g.n} af 7 dage</span></div><button class="ghost" type="button" data-mgrp="${esc(k)}">Fjern fra ugen</button></li>`).join('')}</ul>`:''}
   ${markForm?injForm():`<div class="row">${['sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]} hele ugen</button>`).join('')}</div><p class="meta" style="margin:0">Fridag sættes på den enkelte dag.</p>`}</div>
   <button class="ghost" type="button" data-wkclose style="margin-top:10px">← Tilbage til ${shortDate(calSel)}</button>`}
@@ -634,9 +654,10 @@ function render(){
 /* ---------- handlinger ---------- */
 const findItem=id=>{for(const p of [...plans.flatMap(pl=>pl.days),bankDay()]){const i=p.items.findIndex(x=>x.id===id);if(i>-1)return{p,i,it:p.items[i]}}return{}};
 function openTrain(id){open=id;draft=null;if(!id){clearDraft();return}const{it}=findItem(id),d=dateSel();
-  const td=entries.find(e=>e.date===d&&isEx(e,it)),lb=td?null:lastBefore(it,d),src=td||lb||it;
-  const sets=clone(src.sets);
+  const td=entries.find(e=>e.date===d&&isEx(e,it)),lb=td?null:lastNormal(it,d),src=td||lb||it;
+  let sets=clone(src.sets);
   if(!td&&lb){const ks=sets.map(x=>x.kg).filter(k=>k!=null).map(Number),mx=Math.max(...ks);if(ks.length&&mx>ks[0])sets.forEach(x=>{if(x.kg!=null)x.kg=mx})}
+  if(!td&&isDeload(d))sets=dlSets(sets,dlPct(d));
   draft={name:it.name,unit:it.unit,dnote:td&&td.note||'',sets,pause:src.pause,uni:!!it.uni,pauseSide:src.pauseSide??it.pauseSide??180,order:it.order||src.order||'side'};persistDraft()}
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.lownote){low[t.dataset.lownote]=t.value;saveP();return}if(!draft||!t.dataset.k)return;const k=t.dataset.k;
   if(k==='name'){draft.name=t.value;const m=tab==='train'&&(open==='new'||open==='extra')&&bank.find(b=>same(b.name,t.value));
@@ -695,8 +716,8 @@ document.addEventListener('click',ev=>{
   /* hensigt og markeringer */
   if(d.calwk){calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
   if(d.wkclose!==undefined){calWk=null;markForm=false;render();return}
-  if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];saveP();render();return}
-  if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;saveP();render();return}
+  if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];if(d.wint==='deload'&&!dl.w[calWk]){dl.w[calWk]=dlClean(dl.last||DL0);saveDL()}saveP();render();return}
+  if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;if(di[calSel]==='deload'&&!dl.d[calSel]){dl.d[calSel]=dlClean(dl.last||DL0);saveDL()}saveP();render();return}
   if(d.madd){if(d.madd==='inj'){markForm=true;render();const r=$('injreg');if(r)r.focus();return}const ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,d.madd))n++});saveP();if(!n)$('status').textContent=`${MARK[d.madd][0]} er allerede markeret.`;render();return}
   if(d.injcancel!==undefined){markForm=false;render();return}
   if(d.injsave!==undefined){const r=$('injreg').value,nt=$('injnote').value.trim(),ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,'inj',r,nt))n++});saveP();markForm=false;if(!n)$('status').textContent=`Skadet (${r}) er allerede markeret.`;render();return}
@@ -751,8 +772,8 @@ document.addEventListener('click',ev=>{
   if(d.prog){active=d.prog;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
   if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&isEx(e,it));
-    const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(it.order!==draft.order){it.order=draft.order;saveP()}}const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
-    it.sets=clone(draft.sets);it.pause=draft.pause;if(draft.uni)it.pauseSide=draft.pauseSide;saveP();saveE();const items=programs.find(p=>p.id===active).items,nx=items.find(x=>!entries.some(e=>e.date===dt&&isEx(e,x)));openTrain(nx?nx.id:null);render();return}
+    const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const dlD=isDeload(dt);if(dlD){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
+    if(!dlD){it.sets=clone(draft.sets);it.pause=draft.pause;if(draft.uni)it.pauseSide=draft.pauseSide;saveP()}saveE();const items=programs.find(p=>p.id===active).items,nx=items.find(x=>!entries.some(e=>e.date===dt&&isEx(e,x)));openTrain(nx?nx.id:null);render();return}
   if(d.undo){entries=entries.filter(e=>e.id!==d.undo);saveE();render();return}
   if(d.opennew!==undefined){open='new';draft={name:'',sets:[{kg:null,reps:null}],pause:90,uni:false,order:'side'};persistDraft();render();$('x-name').focus();return}
   if(d.openextra!==undefined){open='extra';draft={name:'',sets:[{kg:null,reps:null}],pause:90};persistDraft();render();$('x-name').focus();return}
@@ -789,6 +810,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.dataset.pname){const p=ED().find(x=>x.id===t.dataset.pname);p.name=t.value.trim()||p.name;saveP();render();return}
+  if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
   if(t.dataset.move&&t.value){const{p,i}=findItem(t.dataset.move);const[it]=p.items.splice(i,1);const to=dayById(t.value);to.items.push(it);saveP();
     $('status').textContent=`${it.name} er flyttet til ${to.name}.`;render();return}
@@ -803,7 +825,7 @@ document.addEventListener('change',ev=>{
 /* ---------- backup ---------- */
 $('exp').addEventListener('click',()=>{
   const photos={};usedPhotos().forEach(id=>{if(photoCache[id])photos[id]=photoCache[id]});
-  const blob=new Blob([JSON.stringify({version:10,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,photos},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:11,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,photos},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='traeningslog-'+todayIso+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
@@ -835,6 +857,7 @@ $('imp').addEventListener('change',async()=>{
     }
     if(!Array.isArray(data)&&data.photos&&typeof data.photos==='object')for(const[id,url]of Object.entries(data.photos)){if(typeof url==='string'&&url.startsWith('data:image/')){photoCache[id]=url;try{await idb.put(id,url)}catch(e){}}}
     if(!Array.isArray(data)&&Array.isArray(data.ses)){const ms=new Map(ses.map(x=>[x.id,x]));data.ses.filter(x=>x&&x.id&&x.date&&+x.start>0).forEach(x=>ms.set(x.id,x));ses=[...ms.values()];saveS()}
+    if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);saveDL()}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
   }catch(e){$('status').textContent='Filen kunne ikke læses som backup.'}
