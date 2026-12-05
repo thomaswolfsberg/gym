@@ -298,7 +298,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.11.0',APP_DATE='5. dec. 2026';
+const APP_VERSION='15.12.0',APP_DATE='5. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -711,18 +711,22 @@ const dlFields=(key,lbl)=>{const p=dlGet(key);return `<div class="calblock"><div
 /* hensigt for en periode (fra 15.10.0): formular med fra/til, hensigt og ved deload forslag og procenter */
 let perForm=null;
 const perDays=f=>{let a=f.from,b=f.to;if(!a||!b)return[];if(a>b)[a,b]=[b,a];const out=[];for(let x=a;x<=b&&out.length<367;x=addDays(x,1))out.push(x);return out};
-const PERINT=[['build','Opbygning'],['maint','Vedligehold'],['deload','Let / deload'],['test','Test'],['none','Ingen'],['follow','Følg ugens hensigt']];
-function perFormHtml(){const f=perForm,ds=perDays(f),big=ds.length>366,p=dlClean(f),ch=big||!f.int?0:ds.filter(x=>{const c=intentOn(x);if(f.int==='follow'){const w=wk[monday(x)];return di[x]!==undefined&&c!==(INT[w]?w:null)}if(!c)return false;if(c!==f.int)return true;if(f.int==='deload'){const o=dlPct(x);return o.s!==p.s||o.k!==p.k||o.r!==p.r}return false}).length,ok=ds.length&&!big&&f.int;
-  return `<h2 style="margin:22px 0 4px">Hensigt for en periode</h2><div class="calblock"><div class="bwrow"><div><label for="per-from">Fra</label><input id="per-from" type="date" data-perd="from" value="${f.from}"></div><div><label for="per-to">Til</label><input id="per-to" type="date" data-perd="to" value="${f.to}"></div></div>
+const PERINT=[['build','Opbygning'],['maint','Vedligehold'],['deload','Let / deload'],['test','Test'],['none','Ingen'],['follow','Følg ugens hensigt'],['keep','Ingen ændring']];
+/* træningsdage som rotation (fra 15.12.0): dagene i programmets rækkefølge, kun på i dag og senere */
+const rotPlans=()=>[curPlan(),...plans.filter(p=>p.id!==activePlan)].filter(p=>p.days.length);
+function perFormHtml(){const f=perForm,ds=perDays(f),big=ds.length>366,p=dlClean(f),ch=big||!f.int||f.int==='keep'?0:ds.filter(x=>{const c=intentOn(x);if(f.int==='follow'){const w=wk[monday(x)];return di[x]!==undefined&&c!==(INT[w]?w:null)}if(!c)return false;if(c!==f.int)return true;if(f.int==='deload'){const o=dlPct(x);return o.s!==p.s||o.k!==p.k||o.r!==p.r}return false}).length,rpl=f.rp!=='keep'&&plans.find(x=>x.id===f.rp&&x.days.length),rds=rpl?ds.filter(x=>x>=todayIso):[],rep=big?0:cal.filter(c=>rds.includes(c.date)).length,ok=ds.length&&!big&&f.int&&!(f.int==='keep'&&!rds.length);
+  return `<h2 style="margin:22px 0 4px">Planlæg periode</h2><div class="calblock"><div class="bwrow"><div><label for="per-from">Fra</label><input id="per-from" type="date" data-perd="from" value="${f.from}"></div><div><label for="per-to">Til</label><input id="per-to" type="date" data-perd="to" value="${f.to}"></div></div>
   <div><b>Hensigt</b></div><div class="chips" style="margin:0">${PERINT.map(([k,l])=>`<button type="button" data-pint="${k}" aria-pressed="${f.int===k}">${INT[k]?`<i class="sw" style="background:${INT[k][1]}"></i>`:''}${l}</button>`).join('')}</div>
   ${f.int==='deload'?`<div><b>Deload</b></div>${dlPreBtns('data-ppre')}<div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([k,l])=>`<div><label for="pp-${k}">${l} (% ned)</label><input id="pp-${k}" inputmode="numeric" data-pp="${k}" value="${f[k]}"></div>`).join('')}</div>${dlPreEditor()}`:''}
-  <p class="meta" style="margin:0">${ds.length} ${ds.length===1?'dag':'dage'}${ds.length?`: ${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}`:''}${big?' · Højst 366 dage ad gangen.':''}${!f.int&&!big?' · Vælg en hensigt.':''}${ch?` · ${ch} ${ch===1?'dag har':'dage har'} allerede en hensigt og bliver ændret.`:''}</p>
+  <p class="meta" style="margin:0">${ds.length} ${ds.length===1?'dag':'dage'}${ds.length?`: ${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}`:''}${big?' · Højst 366 dage ad gangen.':''}${!f.int&&!big?' · Vælg en hensigt.':''}${f.int==='keep'&&f.rp==='keep'&&!big?' · Vælg hensigt eller træningsdage.':''}${ch?` · ${ch} ${ch===1?'dag har':'dage har'} allerede en hensigt og bliver ændret.`:''}</p>
+  <div><b>Træningsdage</b></div><div><label for="per-rp">Program</label><select id="per-rp" data-prp><option value="keep" ${f.rp==='keep'?'selected':''}>Ingen ændring</option>${rotPlans().map(x=>`<option value="${x.id}" ${f.rp===x.id?'selected':''}>${esc(x.name)}${x.id===activePlan?' (aktivt)':''}</option>`).join('')}</select></div>
+  ${rpl?`<div><label for="per-rd">Første dag i rækken</label><select id="per-rd" data-prd>${rpl.days.map(x=>`<option value="${x.id}" ${f.rd===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div><p class="meta" style="margin:0">Rækkefølge: ${rpl.days.map(x=>esc(x.name)).join(' → ')}. ${rds.length?`Lægges på ${rds.length} ${rds.length===1?'dag':'dage'} (${shortDate(rds[0])} – ${shortDate(rds[rds.length-1])}).`:'Perioden ligger før i dag – der lægges ingen træningsdage ind.'}${rep?` ${rep} ${rep===1?'planlagt dag bliver':'planlagte dage bliver'} erstattet.`:''}</p>`:''}
   <div class="row"><button class="primary" type="button" data-persave ${ok?'':'disabled'}>Gem</button><button class="ghost" type="button" data-percancel>Annullér</button></div></div>`}
-const perOpen=(a,b)=>{const c=intentOn(a),p=dl.last?dlClean(dl.last):dlPre('sets');perForm={from:a<=b?a:b,to:a<=b?b:a,int:INT[di[a]]||di[a]==='none'?di[a]:(c||null),s:p.s,k:p.k,r:p.r};calWk=null;markForm=false;render();window.scrollTo({top:document.querySelector('[data-perd]')?.getBoundingClientRect().top+scrollY-120||0})};
+const perOpen=(a,b)=>{const c=intentOn(a),p=dl.last?dlClean(dl.last):dlPre('sets');perForm={from:a<=b?a:b,to:a<=b?b:a,int:INT[di[a]]||di[a]==='none'?di[a]:(c||null),s:p.s,k:p.k,r:p.r,rp:'keep',rd:null};calWk=null;markForm=false;render();window.scrollTo({top:document.querySelector('[data-perd]')?.getBoundingClientRect().top+scrollY-120||0})};
 function dayMarkPanel(date){
   const it=intentOn(date),own=di[date]!=null,wi=INT[wk[monday(date)]]?wk[monday(date)]:null,ms=marksOn(date),n=isoWeek(date);
   return `<div class="calblock"><div><b>Hensigt</b> <span class="meta">· ${it?INT[it][0]:'Ingen'}${own?' – kun denne dag':wi?' – hele uge '+n:''}</span></div>${intChips('data-dint',it)}
-  <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button><button class="ghost" type="button" data-perbtn>Sæt for en periode</button></div></div>
+  <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button><button class="ghost" type="button" data-perbtn>Planlæg periode</button></div></div>
   ${it==='deload'?dlFields(dlKey(date),di[date]==='deload'?'kun denne dag':'hele uge '+n):''}
   <div class="calblock"><b>Markeringer</b>${ms.length?`<ul>${ms.map(m=>`<li class="e"><div>${MARK[m.type][1]} ${MARK[m.type][0]}${m.region?' · '+esc(m.region):''}${m.note?`<div class="dnote">${esc(m.note)}</div>`:''}</div><button class="ghost" type="button" data-mdel="${m.id}">Fjern</button></li>`).join('')}</ul>`:''}
   ${markForm?injForm():`<div class="row">${['rest','sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]}</button>`).join('')}</div>`}</div>`}
@@ -777,7 +781,7 @@ function renderCal(){
   panel+=pls.map(c=>{const f=findDay(c.planId,c.dayId),miss=!es.length&&calSel<todayIso,more=c.series&&cal.filter(x=>x.series===c.series&&x.date>c.date).length;
     return `<div class="calblock ${miss?'miss':''}"><div><b>${f?'Planlagt: '+esc(f.d.name):'Træningsdagen findes ikke længere'}</b>${f?` <span class="meta">· ${esc(f.pl.name)}${f.pl.id===activePlan?'':' (ikke aktivt)'}</span>`:''}${c.series?'<div class="meta">Gentages hver uge</div>':''}${miss?'<div class="meta" style="color:var(--acc)">Ikke gennemført</div>':''}${es.length?'<div class="meta">Gennemført</div>':''}</div>
     ${calMoveId===c.id?`<div><label for="calmovedate">Flyt til dato</label><input id="calmovedate" type="date" value="${c.date}"></div><div class="row"><button class="primary" type="button" data-calmovesave="${c.id}">Gem</button><button class="ghost" type="button" data-calmovecancel>Annullér</button></div>`
-    :`<div class="row">${f&&calSel===todayIso&&!es.length?`<button class="primary" type="button" data-caltrain="${c.id}">Træn nu</button>`:''}${f?`<button class="ghost" type="button" data-calmove="${c.id}">Flyt</button>`:''}<button class="ghost" type="button" data-caldel="${c.id}">Slet</button>${more?`<button class="ghost" type="button" data-calseries="${c.id}">Slet denne og senere</button>`:''}</div>`}</div>`}).join('');
+    :`<div class="row">${f&&calSel===todayIso&&!es.length?`<button class="primary" type="button" data-caltrain="${c.id}">Træn nu</button>`:''}${f?`<button class="ghost" type="button" data-calmove="${c.id}">Flyt</button>`:''}${c.rot&&c.date>=todayIso&&!es.length?`<button class="ghost" type="button" data-calrest="${c.id}">Indsæt hviledag</button>`:''}<button class="ghost" type="button" data-caldel="${c.id}">Slet</button>${more?`<button class="ghost" type="button" data-calseries="${c.id}">Slet denne og senere</button>`:''}</div>`}</div>`}).join('');
   if(!es.length&&!pls.length)panel+=`<p class="meta">${calSel<todayIso?'Ingen træning denne dag.':'Intet planlagt endnu.'}</p>`;
   panel+=dayMarkPanel(calSel);
   if(perForm)panel=perFormHtml();
@@ -884,9 +888,12 @@ document.addEventListener('click',ev=>{
   if(d.perbtn!==undefined){perOpen(calSel,calSel);return}
   if(d.pint&&perForm){perForm.int=d.pint;render();return}
   if(d.percancel!==undefined){perForm=null;render();return}
-  if(d.persave!==undefined&&perForm){const f=perForm,ds=perDays(f);if(!ds.length||ds.length>366||!f.int)return;const p=dlClean(f);
-    ds.forEach(x=>{if(f.int==='follow')delete di[x];else di[x]=f.int;if(f.int==='deload')dl.d[x]={...p}});if(f.int==='deload'){dl.last={...p};saveDL()}saveP();
-    $('status').textContent=`Hensigt sat for ${ds.length} ${ds.length===1?'dag':'dage'} (${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}).`;perForm=null;render();return}
+  if(d.persave!==undefined&&perForm){const f=perForm,ds=perDays(f);if(!ds.length||ds.length>366||!f.int)return;const p=dlClean(f),rpl=f.rp!=='keep'&&plans.find(x=>x.id===f.rp&&x.days.length),rds=rpl?ds.filter(x=>x>=todayIso):[];if(f.int==='keep'&&!rds.length)return;const msg=[];
+    if(f.int!=='keep'){ds.forEach(x=>{if(f.int==='follow')delete di[x];else di[x]=f.int;if(f.int==='deload')dl.d[x]={...p}});if(f.int==='deload'){dl.last={...p};saveDL()}msg.push(`Hensigt sat for ${ds.length} ${ds.length===1?'dag':'dage'} (${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}).`)}
+    if(rds.length){const n=rpl.days.length,si=Math.max(0,rpl.days.findIndex(x=>x.id===f.rd)),rot=uid(),now=Date.now();for(let i=cal.length-1;i>=0;i--)if(rds.includes(cal[i].date))cal.splice(i,1);
+      rds.forEach((x,i)=>cal.push({id:uid(),date:x,planId:rpl.id,dayId:rpl.days[(si+i)%n].id,ts:now,rot}));if(rds.includes(dateSel()))applyPlanFor(dateSel());msg.push(`${rpl.name} lagt ind som rotation på ${rds.length} ${rds.length===1?'dag':'dage'} (${shortDate(rds[0])} – ${shortDate(rds[rds.length-1])}).`)}
+    saveP();$('status').textContent=msg.join(' ');perForm=null;render();return}
+  if(d.calrest){const c=cal.find(x=>x.id===d.calrest);if(!c||!c.rot)return;const mv=cal.filter(x=>x.rot===c.rot&&x.date>=c.date),ds0=mv.map(x=>x.date);mv.forEach(x=>{x.date=addDays(x.date,1)});saveP();if(ds0.includes(dateSel())||mv.some(x=>x.date===dateSel()))applyPlanFor(dateSel());$('status').textContent=`Hviledag indsat den ${shortDate(c.date)} – ${mv.length} ${mv.length===1?'træningsdag er':'træningsdage er'} rykket én dag frem.`;render();return}
   if(d.cald){calSel=d.cald;perForm=null;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
   /* hensigt og markeringer */
   if(d.calwk){perForm=null;calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
@@ -993,6 +1000,8 @@ document.addEventListener('change',ev=>{
   if(t.dataset.aset){aset[t.dataset.aset]=num(t.value);saveAS();render();return}
   if(t.dataset.pre&&t.dataset.pref){dl.pre=obj(dl.pre);const p=dlPre(t.dataset.pre);p[t.dataset.pref]=num(t.value);dl.pre[t.dataset.pre]=dlClean(p);saveDL();render();return}
   if(t.dataset.perd&&perForm){perForm[t.dataset.perd]=t.value;render();return}
+  if(t.dataset.prp!==undefined&&perForm){perForm.rp=t.value;const pl=plans.find(x=>x.id===t.value);perForm.rd=pl&&pl.days[0]?pl.days[0].id:null;render();return}
+  if(t.dataset.prd!==undefined&&perForm){perForm.rd=t.value;render();return}
   if(t.dataset.pp&&perForm){perForm[t.dataset.pp]=dlClean({...perForm,[t.dataset.pp]:num(t.value)})[t.dataset.pp];render();return}
   if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
