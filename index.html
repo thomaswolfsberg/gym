@@ -172,6 +172,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .agrp{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 0;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
 .asetd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;margin-top:10px}
 [hidden]{display:none!important}
+.nosel,.nosel *{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important}
 </style>
 </head>
 <body>
@@ -298,7 +299,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.12.0',APP_DATE='5. dec. 2026';
+const APP_VERSION='15.12.1',APP_DATE='8. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -841,10 +842,13 @@ function startDrag(g,y,pid){const li=g.closest('li');if(!li||!li.isConnected)ret
   try{g.setPointerCapture(pid)}catch(e){}try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}drag.raf=requestAnimationFrame(dragTick)}
 /* Flytning starter først, når fingeren har været holdt stille på stregerne i 0,4 sek. Bevæger fingeren sig før, scroller siden som normalt. */
 const HOLD_MS=400,HOLD_TOL=8;let press=null;
-const cancelPress=()=>{if(press){clearTimeout(press.t);press=null}};
+/* fra 15.12.1: tekstmarkering slået fra på hele siden, mens man holder på stregerne og flytter */
+const noSel=on=>document.documentElement.classList.toggle('nosel',on);
+const cancelPress=()=>{if(press){clearTimeout(press.t);press=null}if(!drag)noSel(false)};
 document.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.grip');if(!g)return;
-  if(ev.pointerType==='mouse'){ev.preventDefault();startDrag(g,ev.clientY,ev.pointerId);return}
-  cancelPress();press={g,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,t:setTimeout(()=>{const p=press;press=null;if(p&&!drag)startDrag(p.g,p.y,p.pid)},HOLD_MS)}});
+  if(ev.pointerType==='mouse'){ev.preventDefault();noSel(true);startDrag(g,ev.clientY,ev.pointerId);if(!drag)noSel(false);return}
+  cancelPress();noSel(true);press={g,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,t:setTimeout(()=>{const p=press;press=null;if(p&&!drag)startDrag(p.g,p.y,p.pid);if(!drag)noSel(false)},HOLD_MS)}});
+document.addEventListener('selectstart',ev=>{if(press||drag)ev.preventDefault()});
 document.addEventListener('pointermove',ev=>{if(press&&ev.pointerId===press.pid&&Math.hypot(ev.clientX-press.x,ev.clientY-press.y)>HOLD_TOL)cancelPress();
   if(drag&&ev.pointerId===drag.pid){drag.y=ev.clientY;drag.ghost.style.top=(ev.clientY-drag.off)+'px';ev.preventDefault()}},{passive:false});
 document.addEventListener('touchmove',ev=>{if(drag||csel)ev.preventDefault()},{passive:false});
@@ -861,9 +865,10 @@ const cselEnd=ev=>{if(cpress&&ev.pointerId===cpress.pid){clearTimeout(cpress.t);
 document.addEventListener('pointerup',cselEnd);document.addEventListener('pointercancel',cselEnd);
 document.addEventListener('click',ev=>{if(!cselEat)return;cselEat=false;if(ev.target.closest&&ev.target.closest('.cd[data-cald]')){ev.stopPropagation();ev.preventDefault()}},true);
 window.addEventListener('scroll',()=>{if(press&&!drag)cancelPress()},{passive:true});
-const dragEnd=ev=>{if(press&&ev.pointerId===press.pid)cancelPress();if(!drag||ev.pointerId!==drag.pid)return;cancelAnimationFrame(drag.raf);const{li,ul,id,moved,ghost}=drag;drag=null;ghost.remove();li.classList.remove('drag-ph');li.style.height='';
+const dragEnd=ev=>{if(press&&ev.pointerId===press.pid)cancelPress();if(!drag||ev.pointerId!==drag.pid)return;cancelAnimationFrame(drag.raf);const{li,ul,id,moved,ghost}=drag;drag=null;noSel(false);ghost.remove();li.classList.remove('drag-ph');li.style.height='';
   if(moved){const ids=[...ul.children].map(x=>x.dataset.id).filter(Boolean),{p}=findItem(id);if(p){p.items.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));saveP()}}render()};
 document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
+const clearSel=()=>{try{const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();const sl=window.getSelection&&getSelection();if(sl)sl.removeAllRanges()}catch(e){}};
 let dlgFn=null;
 function askConfirm(text,fn){dlgFn=fn;$('dlgText').textContent=text;$('dlg').hidden=false;$('dlgNo').focus()}
 const closeDlg=()=>{$('dlg').hidden=true;dlgFn=null};
@@ -972,7 +977,7 @@ document.addEventListener('click',ev=>{
     $('status').textContent=`${n} er lagt ind i ${prog.name}${m?' fra øvelsesbanken':''}.`;openTrain(it.id);render();return}
   if(d.saveextra!==undefined){const n=draft.name.trim();if(!n){$('x-name').focus();return}const dn=(draft.dnote||'').trim(),xi=findByName(n);entries.push({id:uid(),name:n,...(xi?{ex:exKey(xi)}:{}),sets:clone(draft.sets),pause:draft.pause,date:dateSel(),ts:Date.now(),...(dn?{note:dn}:{})});saveE();open=draft=null;clearDraft();render();return}
   if(d.delentry){const e=entries.find(x=>x.id===d.delentry);askConfirm(`Er du sikker på, at du vil slette "${exName(e)}" fra i dag?`,()=>{entries=entries.filter(x=>x.id!==d.delentry);saveE();render()});return}
-  if(d.close!==undefined){if(tab==='train')clearDraft();open=editItem=draft=null;render();return}
+  if(d.close!==undefined){if(tab==='train')clearDraft();if(tab==='prog')clearSel();open=editItem=draft=null;render();return}
   /* Program */
   if(d.planview!==undefined){planView=true;newPlanForm=false;editItem=draft=null;render();return}
   if(d.planback!==undefined){planView=false;render();return}
@@ -991,7 +996,8 @@ document.addEventListener('click',ev=>{
   if(d.additem){const it={id:uid(),name:'Ny øvelse',sets:[{kg:null,reps:null}],pause:90};dayById(d.additem).items.push(it);saveP();editItem=it.id;draft=clone(it);render();$('p-name').focus();$('p-name').select();return}
   if(d.up||d.down){const{p,i}=findItem(d.up||d.down),j=d.up?i-1:i+1;if(p&&j>=0&&j<p.items.length){[p.items[i],p.items[j]]=[p.items[j],p.items[i]];saveP()}render();return}
   if(d.edit){editItem=editItem===d.edit?null:d.edit;draft=editItem?clone(findItem(editItem).it):null;if(draft&&!draft.order)draft.order='side';render();return}
-  if(d.saveitem){const{it}=findItem(d.saveitem);const n=draft.name.trim();if(!n){$('p-name').focus();return}const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined,regions:(draft.regions||[]).length?clone(draft.regions):undefined,groups:(draft.groups||[]).length?clone(draft.groups):undefined,wstep:+draft.wstep>0?+draft.wstep:undefined});['focus','goal','unit','bwShare','bwPreset','bwParts','regions','groups','wstep'].forEach(k=>{if(it[k]===undefined)delete it[k]});saveP();editItem=null;render();return}
+  /* fra 15.12.1: Gem og Annullér i redigeringen under Program fjerner fokus fra felterne og rydder en eventuel tekstmarkering */
+  if(d.saveitem){const{it}=findItem(d.saveitem);const n=draft.name.trim();if(!n){$('p-name').focus();return}const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined,regions:(draft.regions||[]).length?clone(draft.regions):undefined,groups:(draft.groups||[]).length?clone(draft.groups):undefined,wstep:+draft.wstep>0?+draft.wstep:undefined});['focus','goal','unit','bwShare','bwPreset','bwParts','regions','groups','wstep'].forEach(k=>{if(it[k]===undefined)delete it[k]});saveP();editItem=null;clearSel();render();return}
   if(d.delitem){const{it}=findItem(d.delitem);askConfirm(`Er du sikker på, at du vil slette øvelsen "${it.name}"? Din historik for øvelsen bliver ikke slettet.`,()=>{const{p,i}=findItem(d.delitem);if(p){p.items.splice(i,1);saveP()}editItem=draft=null;render()});return}
 });
 document.addEventListener('change',ev=>{
