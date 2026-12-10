@@ -262,7 +262,9 @@ const nums=v=>`<span class="nums">${sumTxt(v,true)}</span>`;
 /* ---------- lagring ---------- */
 const KE='traeningslog-v1',KP='traeningslog-programmer-v1',KA='traeningslog-aktiv',KPA='traeningslog-aktiv-program',KPL='traeningslog-planer-v1',KD='traeningslog-kladde';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){$('status').textContent='Kunne ikke gemme – telefonens lager er måske fyldt.'}};
+/* fra 15.13.2: RAW = det, appen sidst har læst eller gemt for hver nøgle (bruges til at se, om data er ændret et andet sted) */
+const RAW={};
+const save=(k,v)=>{try{const j=JSON.stringify(v);localStorage.setItem(k,j);RAW[k]=j}catch(e){$('status').textContent='Kunne ikke gemme – telefonens lager er måske fyldt.'}};
 let entries=load(KE,[]),active=load(KA,null),pActive=load(KPA,null);
 /* træningspas med start og slut: {id,date,start,end?} (klokkeslæt i ms); et pas uden end er i gang */
 const KS='traeningslog-pas-v1';let ses=load(KS,[]);if(!Array.isArray(ses))ses=[];const saveS=()=>save(KS,ses);
@@ -302,7 +304,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.13.1',APP_DATE='8. dec. 2026';
+const APP_VERSION='15.13.2',APP_DATE='9. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -847,7 +849,7 @@ function startDrag(g,y,pid){const li=g.closest('li');if(!li||!li.isConnected)ret
 const HOLD_MS=400,HOLD_TOL=8;let press=null;
 /* fra 15.12.1: tekstmarkering slået fra på hele siden, mens man holder på stregerne og flytter */
 const noSel=on=>document.documentElement.classList.toggle('nosel',on);
-const cancelPress=()=>{if(press){clearTimeout(press.t);press=null}if(!drag)noSel(false)};
+const cancelPress=()=>{if(press){clearTimeout(press.t);press=null}if(!drag){noSel(false);if(reloadPend)setTimeout(reloadData,0)}};
 document.addEventListener('pointerdown',ev=>{const g=ev.target.closest('.grip');if(!g)return;
   if(ev.pointerType==='mouse'){ev.preventDefault();noSel(true);startDrag(g,ev.clientY,ev.pointerId);if(!drag)noSel(false);return}
   cancelPress();noSel(true);press={g,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,t:setTimeout(()=>{const p=press;press=null;if(p&&!drag)startDrag(p.g,p.y,p.pid);if(!drag)noSel(false)},HOLD_MS)}});
@@ -869,7 +871,8 @@ document.addEventListener('pointerup',cselEnd);document.addEventListener('pointe
 document.addEventListener('click',ev=>{if(!cselEat)return;cselEat=false;if(ev.target.closest&&ev.target.closest('.cd[data-cald]')){ev.stopPropagation();ev.preventDefault()}},true);
 window.addEventListener('scroll',()=>{if(press&&!drag)cancelPress()},{passive:true});
 const dragEnd=ev=>{if(press&&ev.pointerId===press.pid)cancelPress();if(!drag||ev.pointerId!==drag.pid)return;cancelAnimationFrame(drag.raf);const{li,ul,id,moved,ghost}=drag;drag=null;noSel(false);ghost.remove();li.classList.remove('drag-ph');li.style.height='';
-  if(moved){const ids=[...ul.children].map(x=>x.dataset.id).filter(Boolean),{p}=findItem(id);if(p){p.items.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));saveP()}}render()};
+  if(!moved&&reloadPend)reloadData();
+  if(moved){const ids=[...ul.children].map(x=>x.dataset.id).filter(Boolean);if(reloadPend)reloadData(true);const{p}=findItem(id);if(p){p.items.sort((a,b)=>{const x=ids.indexOf(a.id),y=ids.indexOf(b.id);return(x<0?1e9:x)-(y<0?1e9:y)});saveP()}}render()};
 document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
 const clearSel=()=>{try{const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();const sl=window.getSelection&&getSelection();if(sl)sl.removeAllRanges()}catch(e){}};
 let dlgFn=null;
@@ -1046,7 +1049,7 @@ $('photoIn').addEventListener('change',async()=>{const files=[...$('photoIn').fi
   let n=0;for(const f of files){try{const url=await shrink(f),id=uid();await idb.put(id,url);photoCache[id]=url;(dr.photos=dr.photos||[]).push(id);n++}catch(e){}}
   $('status').textContent=n?(n===1?'Foto tilføjet. Husk at trykke Gem.':n+' fotos tilføjet. Husk at trykke Gem.'):'Fotoet kunne ikke gemmes.';if(draft===dr){persistDraft();render()}});
 $('imp').addEventListener('change',async()=>{
-  const file=$('imp').files[0];if(!file)return;
+  const file=$('imp').files[0];if(!file)return;reloadData(true);importing=true;
   try{
     const data=JSON.parse(await file.text());
     const inE=Array.isArray(data)?data:(data.entries||[]);let what;
@@ -1072,10 +1075,27 @@ $('imp').addEventListener('change',async()=>{
     if(!Array.isArray(data)&&data.as&&typeof data.as==='object'&&!Array.isArray(data.as)){Object.assign(aset,data.as);saveAS()}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
-  }catch(e){$('status').textContent='Filen kunne ikke læses som backup.'}
-  $('imp').value='';
+  }catch(e){$('status').textContent='Filen kunne ikke læses som backup.';render()}
+  importing=false;if(reloadPend)reloadData();$('imp').value='';
 });
 
+/* fra 15.13.2: appen henter data fra telefonen igen, når den kommer frem på skærmen, eller når data er ændret et andet sted, så en gammel kopi i hukommelsen hverken vises eller gemmes oven i nyere data */
+const RKEYS=[KE,KPL,KS,KDL,KAS,KA,KPA],rawGet=k=>{try{return localStorage.getItem(k)}catch(e){return RAW[k]??null}};
+RKEYS.forEach(k=>{if(RAW[k]===undefined)RAW[k]=rawGet(k)});
+let reloadPend=false,importing=false;
+function reloadData(noRender){if(drag||press||importing){reloadPend=true;return}reloadPend=false;if(!RKEYS.some(k=>rawGet(k)!==(RAW[k]??null)))return;RKEYS.forEach(k=>RAW[k]=rawGet(k));
+  if(!$('dlg').hidden)closeDlg();sure=null;
+  entries=load(KE,[]);if(!Array.isArray(entries))entries=[];entries.forEach(norm);
+  const st=load(KPL,null);if(st&&Array.isArray(st.plans)&&st.plans.length){plans=st.plans;plans.forEach(pl=>pl.days.forEach(d=>d.items.forEach(norm)));activePlan=plans.find(x=>x.id===st.activePlan)?st.activePlan:plans[0].id;
+    const ra=(a,b)=>a.splice(0,a.length,...(Array.isArray(b)?b:[])),ro=(o,b)=>{Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,obj(b))};
+    ra(bank,st.bank);bank.forEach(norm);ra(cal,st.cal);ra(bw,st.bw);ra(marks,st.marks);ro(wk,st.wk);ro(di,st.di);ro(low,st.low);programs=curPlan().days;if(!plans.find(x=>x.id===editPlan))editPlan=activePlan}
+  ses=load(KS,[]);if(!Array.isArray(ses))ses=[];
+  dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);
+  aset=load(KAS,null);if(!aset||typeof aset!=='object'||Array.isArray(aset))aset={};
+  active=load(KA,null);pActive=load(KPA,null);if(!noRender)render()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadData()});
+window.addEventListener('storage',ev=>{if(!ev.key||RKEYS.includes(ev.key))reloadData()});
+window.addEventListener('pageshow',ev=>{if(ev.persisted)reloadData()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 linkEntries();applyPlanFor(dateSel());restoreDraft();render();
