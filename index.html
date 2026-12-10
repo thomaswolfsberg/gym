@@ -275,7 +275,7 @@ let store=load(KPL,null);
 if(!store||!Array.isArray(store.plans)||!store.plans.length){const id=uid();store={plans:[{id,name:'Mit program',days:load(KP,[])}],activePlan:id,bank:[]}}
 const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
 /* deload-procenter: w = pr. uge (mandag), d = pr. dag (egen hensigt), last = sidst brugte; s/k/r = sæt/vægt/reps i % ned */
-const KDL='traeningslog-deload-v1';let dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);const saveDL=()=>save(KDL,dl);
+const KDL='traeningslog-deload-v1';let dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);dl.vw=obj(dl.vw);dl.vd=obj(dl.vd);const saveDL=()=>save(KDL,dl);
 let plans=store.plans,activePlan=store.activePlan;const bank=Array.isArray(store.bank)?store.bank:[],cal=Array.isArray(store.cal)?store.cal:[],bw=Array.isArray(store.bw)?store.bw:[];
 /* hensigt pr. uge (mandag → nøgle), egen hensigt pr. dag, markeringer (fridag/syg/skadet) og pas der ikke blev som tænkt (dato → note) */
 const wk=obj(store.wk),di=obj(store.di),marks=Array.isArray(store.marks)?store.marks:[],low=obj(store.low);
@@ -304,7 +304,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.13.2',APP_DATE='9. dec. 2026';
+const APP_VERSION='15.14.0',APP_DATE='10. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -313,7 +313,7 @@ $('date').value=todayIso;
 const dateSel=()=>$('date').value||todayIso;
 
 /* ---------- kladde under Træn ---------- */
-const dlSig=date=>isDeload(date)?JSON.stringify(dlPct(date)):'';
+const dlSig=date=>isDeload(date)?JSON.stringify(dlPct(date)):isMaint(date)?'v'+vPct(date):'';
 /* deload-kladde kasseres også, når øvelsens vægtspring ændres (fra 15.11.0) */
 const draftSig=(date,o)=>{const ws=isDeload(date)&&(findItem(o).it||{}).wstep;return dlSig(date)+(ws?'|'+ws:'')};
 const persistDraft=()=>{if(tab==='train'&&open&&draft)save(KD,{open,draft,date:dateSel(),prog:active,dl:draftSig(dateSel(),open)})};
@@ -351,7 +351,16 @@ const dset=(i,k,v)=>{if(i===-3){draft.bwShare=Math.max(0,Math.min(100,Math.round
 const lastBefore=(it,date)=>entries.filter(e=>isEx(e,it)&&e.date<date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop();
 /* Deload: et pas er deload, når datoens hensigt er Let / deload. Deload-pas springes over, når felter og tal udfyldes. */
 const isDeload=date=>intentOn(date)==='deload';
-const lastNormal=(it,date)=>entries.filter(e=>isEx(e,it)&&e.date<date&&!isDeload(e.date)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop();
+/* vedligehold (fra 15.14.0): færre sæt (sæt % ned, standard 50), vægt og reps uændrede; pr. dag (vd), pr. uge (vw), sidst brugte (vlast) */
+const isMaint=date=>intentOn(date)==='maint';
+const vClean=v=>Math.max(0,Math.min(100,Math.round(+v||0)));
+const vKey=date=>di[date]==='maint'?'d:'+date:'w:'+monday(date);
+const vGet=key=>{const o=(key[0]==='d'?dl.vd:dl.vw)[key.slice(2)];return vClean(o!=null?o:dl.vlast!=null?dl.vlast:50)};
+const vPct=date=>vGet(vKey(date));
+const vSets=(sets,pct)=>(sets||[]).slice(0,Math.max(1,Math.round((sets||[]).length*(1-pct/100))));
+/* fra 15.14.0 springes også testdage over: et testpas er aldrig udgangspunkt i Træn */
+const isTest=date=>intentOn(date)==='test';
+const lastNormal=(it,date)=>entries.filter(e=>isEx(e,it)&&e.date<date&&!isDeload(e.date)&&!isMaint(e.date)&&!isTest(e.date)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop();
 const DL0={s:0,k:0,r:0},dlClean=o=>({s:Math.max(0,Math.min(100,Math.round(+(o||{}).s||0))),k:Math.max(0,Math.min(100,Math.round(+(o||{}).k||0))),r:Math.max(0,Math.min(100,Math.round(+(o||{}).r||0)))});
 const dlKey=date=>di[date]==='deload'?'d:'+date:'w:'+monday(date);
 const dlGet=key=>{const[t,k]=[key[0],key.slice(2)],o=(t==='d'?dl.d:dl.w)[k];return dlClean(o||dl.last||DL0)};
@@ -377,7 +386,8 @@ function renderTrain(){
   const rs=runSes();
   $('sesBox').innerHTML=rs?`<div class="sesbar"><b>Startet ${rs.date===todayIso?'':shortDate(rs.date)+' '}${clock(rs.start)}</b><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<div class="sesbar"><button class="ghost" type="button" data-sesstart>Start pas</button></div>`:'';
   const dlDay=isDeload(dateSel()),dlp=dlDay?dlPct(dateSel()):null;
-  $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:'';
+  const vDay=isMaint(dateSel()),vp=vDay?vPct(dateSel()):0;
+  $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:vDay?`<div class="editbar"><div><b>Vedligehold:</b> sæt −${vp} %</div></div>`:'';
   {const pt=lowPattern();$('patBox').innerHTML=pt.on?`<div class="editbar"><div><b>Flere pas under forventning</b> – mulig utilstrækkelig restitution (${pt.txt}).</div></div>`:''}
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
   $('chips').innerHTML=programs.map(p=>`<button type="button" data-prog="${p.id}" aria-pressed="${p.id===active}">${esc(p.name)}</button>`).join('');
@@ -386,7 +396,7 @@ function renderTrain(){
   if(!prog){$('trainList').innerHTML='<li class="empty">Du har ingen dage i dit program endnu. Opret dem under <b>Program</b>.</li>'}
   else if(!prog.items.length){$('trainList').innerHTML='<li class="empty">Der er ingen øvelser på denne dag endnu. Tryk <b>+ Ny øvelse</b> nedenfor, eller tilføj dem under <b>Program</b>.</li>'}
   else $('trainList').innerHTML=prog.items.map((it,ix)=>{
-    const done=today.find(e=>isEx(e,it)),last=lastBefore(it,d),base=lastNormal(it,d)||it,an=analyze(it),shown=dlDay?{...base,sets:dlSets(base.sets||[],dlp,it.wstep)}:base,stuck=dlDay&&!done&&dlStuck(base.sets,dlp,it.wstep);
+    const done=today.find(e=>isEx(e,it)),last=lastBefore(it,d),base=lastNormal(it,d)||it,an=analyze(it),shown=dlDay?{...base,sets:dlSets(base.sets||[],dlp,it.wstep)}:vDay?{...base,sets:vSets(base.sets,vp)}:base,stuck=dlDay&&!done&&dlStuck(base.sets,dlp,it.wstep);
     return `<li class="card ${done?'done':''}" data-id="${it.id}"><div class="crow"><button type="button" class="head" data-open="${it.id}" aria-expanded="${open===it.id}">
       <span class="tick"></span><span class="name">${esc(it.name)}</span>${it.note?`<span class="fnote">${esc(it.note)}</span>`:''}
       <span>${done?nums(done)+' <span class="meta">· udført</span>':nums(shown)}</span>
@@ -468,11 +478,15 @@ function drawChart(){
   const x=i=>p.length===1?(L+W-R)/2:L+i*(W-L-R)/(p.length-1),y=v=>T+(mx-v)*(H-T-B)/(mx-mn);
   const ticks=tv.map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmtKg(Math.round(v*10)/10)}</text>`).join('');
   const xl=p.length>1?`<text class="ax" x="${x(0)}" y="${H-6}">${shortDate(p[0].d)}</text><text class="ax" x="${x(p.length-1)}" y="${H-6}" text-anchor="end">${shortDate(p[p.length-1].d)}</text>`:`<text class="ax" x="${x(0)}" y="${H-6}" text-anchor="middle">${shortDate(p[0].d)}</text>`;
-  const A=chartAna&&chartAna.pts?Object.fromEntries(chartAna.pts.map(q=>[q.d,q])):{},match=!!(chartAna&&chartAna.mkChart===chartData.m),TC={deload:INT.deload[1],test:INT.test[1]};
+  const A=chartAna&&chartAna.pts?Object.fromEntries(chartAna.pts.map(q=>[q.d,q])):{},match=!!(chartAna&&chartAna.mkChart===chartData.m),TC={deload:INT.deload[1],test:INT.test[1],vedl:INT.maint[1]};
   const tr=match&&chartAna.trend?p.map((q,i)=>({i,t:dayNum(q.d)})).filter(o=>o.t>=chartAna.trend.tS&&o.t<=chartAna.trend.tE):[];
   const tl=tr.length>1?`<polyline class="tl" points="${tr.map(o=>x(o.i)+','+y(chartAna.trend.f(o.t))).join(' ')}"/>`:'';
+  /* fra 15.14.0: vedligeholdets egen trendlinje (gul, stiplet) og linjestykker i typens farve mellem to punkter i træk af samme type */
+  const vt=match&&chartAna.vtrend?p.map((q,i)=>({i,t:dayNum(q.d)})).filter(o=>o.t>=chartAna.vtrend.tS&&o.t<=chartAna.vtrend.tE&&A[p[o.i].d]&&A[p[o.i].d].vr):[];
+  const vtl=vt.length>1?`<polyline class="tl" style="stroke:${TC.vedl};opacity:.9" points="${vt.map(o=>x(o.i)+','+y(chartAna.vtrend.f(o.t))).join(' ')}"/>`:'';
+  const segs=p.slice(1).map((q,i)=>{const a=A[p[i].d],b=A[q.d],c=a&&b&&a.type===b.type&&TC[a.type];return`<line class="ln" style="stroke-linecap:round${c?';stroke:'+c:''}" x1="${x(i)}" y1="${y(p[i].v)}" x2="${x(i+1)}" y2="${y(q.v)}"/>`}).join('');
   const ptA=q=>{const a=A[q.d],c=a&&TC[a.type],o=match&&a&&!a.inc;return o?` style="fill:var(--bg);stroke:${c||'var(--acc)'};stroke-width:2"`:c?` style="fill:${c}"`:''};
-  svg.innerHTML=ticks+(p.length>1?`<polyline class="ln" points="${p.map((q,i)=>x(i)+','+y(q.v)).join(' ')}"/>`:'')+tl+p.map((q,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"${ptA(q)}><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl;
+  svg.innerHTML=ticks+(p.length>1?segs:'')+tl+vtl+p.map((q,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"${ptA(q)}><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl;
   const tip=$('ctip'),q=p[chartSel];
   if(!q){tip.hidden=true}else{tip.textContent=`${shortDate(q.d)}: ${fmtKg(q.v)} ${chartData.u}`+(A[q.d]&&A[q.d].lbl?' · '+A[q.d].lbl:'');tip.hidden=false;const tw=tip.offsetWidth,ty=y(q.v);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x(chartSel)))+'px';tip.style.top=ty+'px';tip.classList.toggle('below',ty<40)}
 }
@@ -491,7 +505,7 @@ const A_MIN=4,A_SPAN=14,CHARTKEY={e1rm:'e1rm',maxkg:'kg',vol:'vol',best:'best',t
 /* indstillinger: periode (uger), mindste relevante ændring (%), grænse for pause (dage) */
 const KAS='traeningslog-analyse-v1';let aset=load(KAS,null);if(!aset||typeof aset!=='object'||Array.isArray(aset))aset={};const saveAS=()=>save(KAS,aset);
 const numD=(v,d)=>v==null||v===''||isNaN(+v)?d:+v;
-const AS=()=>({weeks:Math.max(1,Math.round(numD(aset.weeks,6))),mrae:Math.max(0,numD(aset.mrae,2)),pause:Math.max(1,Math.round(numD(aset.pause,7)))});
+const AS=()=>({weeks:Math.max(1,Math.round(numD(aset.weeks,6))),mrae:Math.max(0,numD(aset.mrae,2)),pause:Math.max(1,Math.round(numD(aset.pause,7))),vrec:Math.max(1,Math.round(numD(aset.vrec,3)))});
 const dayNum=d=>Math.round(new Date(d+'T12:00').getTime()/864e5);
 /* pastype kommer kun fra hensigten på datoen; markeringer (Syg, ↓, Skadet) lægges oven på */
 const PT={build:'normal',maint:'vedl',deload:'deload',test:'test'},PTN={normal:'',vedl:'Vedligehold',deload:'Deload',test:'Test'};
@@ -528,67 +542,96 @@ function analyze(it){
   const P=ds.map(d=>({d,t:dayNum(d),v:mf(by[d]),type:ptype(d),syg:sickOn(d),low:low[d]!=null,lowPat:lpd.has(d),inj:injOn(d,it),es:byE[d]}));
   /* efter pause: mere end S.pause dage siden sidste pas, eller Syg / Skadet (øvelsens region) siden sidste pas */
   P.forEach((p,i)=>{if(!i)return;const a=P[i-1].d;p.pause=p.t-P[i-1].t>S.pause||marks.some(m=>m.date>a&&m.date<p.d&&(m.type==='sick'||(m.type==='inj'&&(it.regions||[]).includes(m.region))))});
-  const tToday=dayNum(todayIso),t0=tToday-7*S.weeks,inW=p=>p.t>=t0&&p.t<=tToday,isTT=p=>p.type==='normal'||p.type==='vedl';
+  /* vedligehold (fra 15.14.0): et vedligeholdspas med færre sæt end det seneste pas, der hverken var vedligehold eller deload (vr), er en anden belastning.
+     For tal, der afhænger af antal sæt (volumen, reps/tid i alt), indgår det ikke i den almindelige trendlinje, men vurderes for sig */
+  const sens=mk==='vol'||mk==='tot',baseSets=d=>{const b=lastNormal(it,d);return((b?b.sets:it.sets)||[]).filter(x=>x.reps!=null)};
+  P.forEach(p=>{if(p.type!=='vedl')return;p.nb=baseSets(p.d).length;p.ns=by[p.d].length;p.vr=p.ns<p.nb});
+  const tToday=dayNum(todayIso),t0=tToday-7*S.weeks,inW=p=>p.t>=t0&&p.t<=tToday,isTT=p=>(p.type==='normal'||p.type==='vedl')&&!(sens&&p.vr);
   const condF=p=>p.syg||p.inj||(p.low&&!p.lowPat);
   const thrAt=(lv,s)=>Math.max(s,S.mrae/100*Math.abs(lv));
   /* blokke: efter en deload-blok eller en pause; genopbygningen vurderes på de følgende normale/vedligeholdspas (testpas springes over) */
   const blocks=[];P.forEach((p,i)=>{
     if(p.type==='deload'&&(i===P.length-1||P[i+1].type!=='deload')){let k=i;while(k>=0&&P[k].type==='deload')k--;blocks.push({kind:'deload',from:i+1,lvIdx:k+1,d:p.d})}
-    else if(p.type!=='deload'&&p.pause){let k=i-1;while(k>=0&&P[k].type==='test')k--;if(!(k>=0&&P[k].type==='deload'))blocks.push({kind:'pause',from:i,lvIdx:i,d:p.d})}});
-  const followTT=b=>{const out=[];for(let j=b.from;j<P.length;j++){if(P[j].type==='deload')break;if(isTT(P[j]))out.push(j)}return out};
+    else if(p.type!=='deload'&&!p.vr&&p.pause){let k=i-1;while(k>=0&&P[k].type==='test')k--;if(!(k>=0&&(P[k].type==='deload'||P[k].vr)))blocks.push({kind:'pause',from:i,lvIdx:i,d:p.d})}
+    /* efter en vedligeholdsperiode med færre sæt: genopbygning som efter deload, grænse = indstillingen "Genopbygning efter vedligehold" */
+    if(p.vr&&(i===P.length-1||!P[i+1].vr)){let k=i;while(k>=0&&P[k].vr)k--;blocks.push({kind:'vedl',from:i+1,lvIdx:k+1,d:p.d})}});
+  const lim=b=>b.kind==='vedl'?S.vrec:3,KN={deload:'deload',pause:'pause',vedl:'vedligehold'};
+  const followTT=b=>{const out=[];for(let j=b.from;j<P.length;j++){if(P[j].type==='deload'||P[j].vr)break;if(isTT(P[j]))out.push(j)}return out};
   /* niveau før en blok = gennemsnit af de 3 seneste normale pas før blokken */
   const levelBefore=i=>{const q=P.slice(0,Math.max(0,i)).filter(p=>isTT(p)&&!condF(p)).slice(-3);return q.length?q.reduce((a,p)=>a+p.v,0)/q.length:null};
   /* foreløbig trend til "på niveau": rene pas uden for de første 3 pas i hver genopbygning */
-  const early=new Set();blocks.forEach(b=>followTT(b).slice(0,3).forEach(j=>early.add(j)));
+  const early=new Set();blocks.forEach(b=>followTT(b).slice(0,lim(b)).forEach(j=>early.add(j)));
   const fitClean=ex=>{const C=P.filter((p,i)=>inW(p)&&isTT(p)&&!condF(p)&&!ex(i,p));return{f:C.length>=2?theil(C):null,s:C.length>=3?(()=>{const f=theil(C);return 1.4826*medv(C.map(p=>Math.abs(p.v-f(p.t))))})():0}};
   let fc=fitClean(i=>early.has(i));
   const rec=[];blocks.forEach(b=>{const lv=levelBefore(b.lvIdx),c=followTT(b);if(lv==null||!c.length)return;const thr=thrAt(lv,fc.s);let n=0,st='pending',at=null,wait=false;
-    for(const j of c){const p=P[j];if(p.syg&&p.v<lv-thr){wait=true;p.rec='wait';continue}n++;
-      if(p.v>=lv-thr){st='back';at=n;p.rec='back';break}p.rec='pending';if(n>=3){st='fail';break}}
+    for(const j of c){const p=P[j];p.recK=b.kind;if(p.syg&&p.v<lv-thr){wait=true;p.rec='wait';continue}n++;
+      if(p.v>=lv-thr){st='back';at=n;p.rec='back';break}p.rec='pending';if(n>=lim(b)){st='fail';break}}
     if(st==='fail')c.forEach(j=>{if(P[j].rec==='pending')P[j].recDone=true});
-    rec.push({kind:b.kind,d:b.d,lv,st,n,at,wait:wait&&st==='pending'})});
+    rec.push({kind:b.kind,d:b.d,lv,st,n,at,lim:lim(b),wait:wait&&st==='pending'})});
   /* endelig foreløbig trend: rene pas, undtagen pas under niveau i en igangværende eller afsluttet genopbygning */
   fc=fitClean((i,p)=>(p.rec==='wait'||p.rec==='pending')&&!p.recDone);
   const f1=fc.f,sig1=fc.s;
   /* hvilke pas tæller i trendlinjen */
-  P.forEach(p=>{p.inc=false;if(!inW(p)||p.type==='test')return;
+  P.forEach(p=>{p.inc=false;if(!inW(p)||p.type==='test')return;if(sens&&p.vr){p.why='vedl';return}
     if((p.rec==='wait'||p.rec==='pending')&&!p.recDone){p.why=p.rec==='wait'?'syg':'rec';return}
     const cond=p.type==='deload'||condF(p);
     if(!cond){p.inc=isTT(p);return}
     p.inc=f1?p.v>=f1(p.t)-thrAt(f1(p.t),sig1):false;p.why=p.type==='deload'?'deload':p.syg?'syg':p.inj?'inj':'low'});
+  /* vedligehold: holdes niveauet? Vedligeholdspas med færre sæt sammenlignes med hinanden (tal, der afhænger af antal sæt): fra 2. pas hvert pas mod det første;
+     ved mindst A_MIN pas over A_SPAN dage en egen trendlinje. Grænse = den største af typisk variation (relativ, fra den almindelige trendlinje, eller vedligeholdspassenes egen) og mindste relevante ændring */
+  const vRes={info:[],warn:null,line:'',trend:null};
+  if(sens){/* hver periode (sammenhængende vedligeholdspas med færre sæt) vurderes for sig; beskeder kun for den seneste */
+    const runs=[];P.forEach((p,i)=>{if(p.vr&&inW(p)){if(i&&P[i-1].vr&&runs.length&&runs[runs.length-1].j===i-1){runs[runs.length-1].j=i}else runs.push({k:i,j:i})}});
+    runs.forEach((ru,ri)=>{const last=ri===runs.length-1,R=P.slice(ru.k,ru.j+1).filter(p=>inW(p)&&!condF(p));
+      if(R.length>=2){const spR=R[R.length-1].t-R[0].t,rel=f1&&sig1?sig1/Math.max(1e-9,Math.abs(f1(R[0].t))):0;let lv,ch,thrV,ref;
+        if(R.length>=A_MIN&&spR>=A_SPAN){const fR=theil(R),sR=1.4826*medv(R.map(p=>Math.abs(p.v-fR(p.t))));lv=fR(R[0].t);ch=fR(R[R.length-1].t)-lv;thrV=Math.max(sR,S.mrae/100*Math.abs(lv));ref=p=>fR(p.t);if(last)vRes.trend={f:fR,tS:R[0].t,tE:R[R.length-1].t}}
+        else{lv=R[0].v;ch=R[R.length-1].v-lv;thrV=Math.max(rel*Math.abs(lv),S.mrae/100*Math.abs(lv));ref=()=>lv}
+        R.forEach(p=>{p.vs=p.v>=ref(p)-thrV?'på niveau':'under niveau'});if(!last)return;
+        if(ch<-thrV){if(ru.j===P.length-1)vRes.warn='Fald under vedligehold';vRes.line='Fald under vedligehold';vRes.info.push(`Fald under vedligehold: ${fm(lv)} → ${fm(lv+ch)} ${unit} (${R.length} pas, grænse ±${fm(thrV)} ${unit}).`)}
+        else{vRes.line=`Vedligehold: niveauet holdes (${R.length} pas)`;vRes.info.push(vRes.line+'.')}}
+      else if(R.length===1){R[0].vs='på niveau';if(last)vRes.info.push('Vedligehold: niveauet vurderes fra 2. vedligeholdspas.')}})}
   const F=P.filter(p=>p.inc),span=F.length?F[F.length-1].t-F[0].t:0;
-  const lbl=p=>{const t=[PTN[p.type]].filter(Boolean),u=x=>x+': '+(p.inc?'på niveau':'under niveau');
-    if(p.syg)t.push(u('Syg'));if(p.inj)t.push(u('Skadet ('+p.inj.region+')'));if(p.low)t.push(u('↓'));if((p.rec==='wait'||p.rec==='pending')&&!p.inc)t.push(p.rec==='wait'?'Venter: syg':'Efter pause/deload: under niveau');return t.join(' · ')};
-  const pts=P.map(p=>({d:p.d,v:p.v,type:p.type,inc:p.inc,lbl:lbl(p)}));
-  const res={...base,mk,unit,name,n:F.length,pts,mkChart:CHARTKEY[mk]};
+  const lbl=p=>{const t=[p.type==='vedl'&&p.vr?`Vedligehold (${p.ns} af ${p.nb} sæt)`:PTN[p.type]].filter(Boolean);if(sens&&p.vr&&p.vs)t.push(p.vs);const u=x=>x+': '+(p.inc?'på niveau':'under niveau');
+    if(p.syg)t.push(u('Syg'));if(p.inj)t.push(u('Skadet ('+p.inj.region+')'));if(p.low)t.push(u('↓'));if((p.rec==='wait'||p.rec==='pending')&&!p.inc)t.push(p.rec==='wait'?'Venter: syg':`Efter ${p.recK==='vedl'?'vedligehold':'pause/deload'}: under niveau`);return t.join(' · ')};
+  const pts=P.map(p=>({d:p.d,v:p.v,type:p.type,inc:p.inc,vr:!!p.vr,lbl:lbl(p)}));
+  const res={...base,mk,unit,name,n:F.length,pts,mkChart:CHARTKEY[mk],vtrend:vRes.trend};
   /* deload: blev forslaget fulgt, og hvor meget lavere var loaden end de 3 seneste normale pas (seneste deload-pas i perioden) */
   const info=[],warns=[];const dlp=[...P].reverse().find(p=>p.type==='deload'&&inW(p));let dlLine='';
   const dayLoad=q=>{const e=q.es[q.es.length-1],o={uni:e.uni,unit:e.unit,bwShare:e.bwShare};return loadOf(q.es.flatMap(x=>x.sets||[]),o,it,q.d)};
   if(dlp){const e=dlp.es[dlp.es.length-1],o={uni:e.uni,unit:e.unit,bwShare:e.bwShare},lg1=loadOf(e.sets,o,it,dlp.d),lg=dayLoad(dlp);
     const bs=lastNormal(it,dlp.d),src=bs||it;let ps=clone(src.sets||[]);if(bs){const ks=ps.map(x=>x.kg).filter(k=>k!=null).map(Number),mx=Math.max(...ks);if(ks.length&&mx>ks[0])ps.forEach(x=>{if(x.kg!=null)x.kg=mx})}
     const pl=loadOf(dlSets(ps,dlPct(dlp.d),e.wstep),o,it,dlp.d),fol=lg1.v<=pl.v+1e-9;
-    const prev=P.filter(q=>q.t<dlp.t&&isTT(q)&&!condF(q)).slice(-3).map(dayLoad).filter(x=>x.u===lg.u);
+    const prev=P.filter(q=>q.t<dlp.t&&isTT(q)&&!q.vr&&!condF(q)).slice(-3).map(dayLoad).filter(x=>x.u===lg.u);
     const bf=prev.length?prev.reduce((a,x)=>a+x.v,0)/prev.length:null,lw=bf?(bf-lg.v)/bf*100:null;
     const lt=lw==null?'':` · ${LU[lg.u]} ${Math.abs(Math.round(lw))} % ${lw>=0?'lavere':'højere'} end før`;
     dlLine=`Deload ${fol?'fulgt':'ikke fulgt (mere end foreslået)'}${lt}`;info.push(`Deload ${shortDate(dlp.d)}: ${fol?'fulgt':'ikke fulgt (mere end foreslået)'}${lt}.`);if(!fol&&P[P.length-1]===dlp)warns.push('Deload ikke fulgt')}
   const dlRow=P.length&&P[P.length-1].type==='deload'?dlLine:'';
+  /* vedligehold: blev det fulgt (antal sæt mod planen), og holdes niveauet */
+  let vLine='';const vl=[...P].reverse().find(p=>p.type==='vedl'&&inW(p));
+  if(vl){const plan=vSets(baseSets(vl.d),vPct(vl.d)).length;
+    const bs=vSets(baseSets(vl.d),vPct(vl.d)),done=by[vl.d],mxK=a=>Math.max(0,...a.map(x=>+x.kg||0)),mnR=a=>a.length?Math.min(...a.map(x=>+x.reps||0)):0,lower=done.length&&bs.length&&(mxK(done)<mxK(bs)||mnR(done)<mnR(bs));
+    if(vl.ns>plan){vLine='Vedligehold ikke fulgt – flere sæt end planlagt';info.push(`Vedligehold ${shortDate(vl.d)}: ikke fulgt – flere sæt end planlagt (${vl.ns} mod ${plan}).`)}
+    else if(lower){vLine='Vedligehold ikke fulgt – lavere vægt eller færre reps end planlagt';info.push(`Vedligehold ${shortDate(vl.d)}: ikke fulgt – lavere vægt eller færre reps end planlagt.`)}
+    else{vLine='Vedligehold fulgt';info.push(`Vedligehold ${shortDate(vl.d)}: fulgt.`)}}
+  info.push(...vRes.info);if(vRes.warn)warns.push(vRes.warn);if(vRes.line)vLine=vRes.line;
+  const vRow=P.length&&P[P.length-1].type==='vedl'?vLine:'';
   /* niveau tilbage efter deload / pause */
   let recLine='';const rl=rec.filter(r=>dayNum(r.d)>=t0).pop();
-  if(rl){const k=rl.kind==='deload'?'deload':'pause';
+  if(rl){const k=KN[rl.kind];
     if(rl.st==='back'){info.push(`Niveauet er tilbage (${rl.at}. pas efter ${k}).`)}
-    else if(rl.st==='fail'){warns.push('Niveauet ikke tilbage efter 3 pas');info.push(`Niveauet er ikke tilbage efter 3 pas efter ${k} (niveau før: ${fm(rl.lv)} ${unit}).`)}
-    else{recLine=rl.wait&&!rl.n?`Efter ${k}: venter (syg)`:`Efter ${k}: ikke tilbage endnu (${rl.n} af 3)`;info.push(recLine+'.')}}
+    else if(rl.st==='fail'){warns.push(`Niveauet ikke tilbage efter ${rl.lim} pas${rl.kind==='vedl'?' efter vedligehold':''}`);info.push(`Niveauet er ikke tilbage efter ${rl.lim} pas efter ${k} (niveau før: ${fm(rl.lv)} ${unit}).`)}
+    else{recLine=rl.wait&&!rl.n?`Efter ${k}: venter (syg)`:`Efter ${k}: ikke tilbage endnu (${rl.n} af ${rl.lim})`;info.push(recLine+'.')}}
   /* tests: kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt), sammenlignet med forrige gyldige test */
   let prevT=null;const tests=P.filter(p=>p.type==='test').map(p=>{const s=by[p.d],wtd=s.some(x=>+x.kg>0),v=wtd?Math.max(...s.map(x=>(+x.kg||0)*(1+(+x.reps||0)/30))):Math.max(...s.map(x=>+x.reps||0)),u=wtd?'kg':sec?'sek':'reps',nm=wtd?'estimeret 1RM':sec?'længste sæt':'flest reps i ét sæt',fv=wtd?fmtKg(Math.round(v*10)/10):String(Math.round(v));
     let t;if(p.syg)t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u} (under sygdom – bruges ikke som sammenligning).`;else if(!prevT)t=`Første test (${shortDate(p.d)}): ${nm} ${fv} ${u}.`;else t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u}. ${pctTxt((v-prevT.v)/prevT.v*100)} siden sidste test ${shortDate(prevT.d)}`;
     if(!p.syg)prevT={d:p.d,v};return t}).slice(-3);
   if(pat.on)info.push('Flere pas under forventning – mulig utilstrækkelig restitution ('+pat.txt+').');
   const fin=(st,short,line,txt,ts,gs)=>({...res,tests,st:warns.length&&st!=='off'?'warn':st,short:short||warns[0]||'',warns:short?[short,...warns]:warns,line:short||warns[0]||line,txt:[txt,...info].filter(Boolean).join(' '),ts,gs:gs||ts});
-  if(F.length<A_MIN||span<A_SPAN)return fin('few','',dlRow||recLine||(F.length<A_MIN?`For få pas (${F.length} af ${A_MIN})`:`For få dage (${span} af ${A_SPAN})`),F.length<A_MIN?`For få pas til en vurdering (${F.length} af ${A_MIN}).`:`For få dage til en vurdering: ${F.length} pas over ${span} dage (mindst ${A_SPAN}).`,'few');
+  if(F.length<A_MIN||span<A_SPAN)return fin('few','',dlRow||vRow||recLine||(F.length<A_MIN?`For få pas (${F.length} af ${A_MIN})`:`For få dage (${span} af ${A_SPAN})`),F.length<A_MIN?`For få pas til en vurdering (${F.length} af ${A_MIN}).`:`For få dage til en vurdering: ${F.length} pas over ${span} dage (mindst ${A_SPAN}).`,'few');
   /* vurdering: ændringen fra første til seneste pas i trendlinjen mod den største af typisk variation og mindste relevante ændring */
   const f2=theil(F),sig=1.4826*medv(F.map(p=>Math.abs(p.v-f2(p.t)))),tS=F[0].t,tE=F[F.length-1].t,vS=f2(tS),vE=f2(tE),ch=vE-vS,pct=vS?ch/Math.abs(vS)*100:0,thr=thrAt(vS,sig);
   const ts=ch>thr?'fremgang':ch<-thr?'fald':'niveau',per=spanTxt(tS,tE);
-  const out=P.filter(p=>inW(p)&&!p.inc&&p.type!=='test'),oc={};out.forEach(p=>{const k=p.type==='deload'?'deload':p.syg||p.why==='syg'?'syg':p.inj?'skadet':p.low?'↓':'efter pause/deload';oc[k]=(oc[k]||0)+1});
+  const out=P.filter(p=>inW(p)&&!p.inc&&p.type!=='test'),oc={};out.forEach(p=>{const k=p.why==='vedl'?'vedligehold':p.type==='deload'?'deload':p.syg||p.why==='syg'?'syg':p.inj?'skadet':p.low?'↓':p.recK==='vedl'?'efter vedligehold':'efter pause/deload';oc[k]=(oc[k]||0)+1});
   const det=`Trend ${shortDate(F[0].d)} – ${shortDate(F[F.length-1].d)} (${per}): ${fm(vS)} → ${fm(vE)} ${unit} (${pctTxt(pct)}). Typisk variation ±${fm(sig)} ${unit}.`+(out.length?` ${out.length} pas holdt ude af trendlinjen (${Object.entries(oc).map(([k,n])=>n+' '+k).join(', ')}).`:'');
   Object.assign(res,{pct,trend:{f:f2,tS,tE},sig,thr});
   const fald=ts==='fald',trendL=`${ts==='fremgang'?'Fremgang':ts==='fald'?'Fald':'På niveau'} ${pctTxt(pct)} (${per})`;
@@ -596,14 +639,14 @@ function analyze(it){
     /* fremgang kun på Normal-pas siden seneste dag med Vedligehold i kalenderen (inden for perioden) */
     let lm=null;for(let k=0;k<=7*S.weeks;k++){const dd=addDays(todayIso,-k);if(intentOn(dd)==='maint'){lm=dayNum(dd);break}}
     const N=F.filter(p=>p.type==='normal'&&(lm==null||p.t>lm)),spN=N.length?N[N.length-1].t-N[0].t:0;
-    if(N.length<A_MIN||spN<A_SPAN){const hv=lm!=null;return fin('ok','',dlRow||recLine||(hv?'Vedligehold: niveauet holdes':'For få pas med opbygning'),(hv?`Vedligehold: niveauet holdes. Fremgang vurderes, når der er mindst ${A_MIN} pas med opbygning over mindst ${A_SPAN} dage. `:'For få pas med opbygning til at vurdere fremgang. ')+det,ts,'niveau')}
+    if(N.length<A_MIN||spN<A_SPAN){const hv=lm!=null,vf=vRes.line==='Fald under vedligehold';return fin('ok','',dlRow||vRow||recLine||(hv?(vf&&!vRes.warn&&rl&&rl.kind==='vedl'&&rl.st==='back'?`Niveauet er tilbage (${rl.at}. pas efter vedligehold)`:vf?'Fald under vedligehold':'Vedligehold: niveauet holdes'):'For få pas med opbygning'),(hv?`${vf?'':'Vedligehold: niveauet holdes. '}Fremgang vurderes, når der er mindst ${A_MIN} pas med opbygning over mindst ${A_SPAN} dage. `:'For få pas med opbygning til at vurdere fremgang. ')+det,ts,'niveau')}
     const fN=theil(N),cN=fN(N[N.length-1].t)-fN(N[0].t),thN=thrAt(fN(N[0].t),sig);
-    return cN>thN?fin('ok','',dlRow||recLine||trendL,'Fremgang. '+det,ts,'fremgang'):fin('warn','Ingen fremgang','','Ingen tydelig fremgang i pas med opbygning. '+det,ts,'niveau')}
-  if(goal==='maint')return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||recLine||trendL,'Niveauet holdes. '+det,ts);
+    return cN>thN?fin('ok','',dlRow||vRow||recLine||trendL,'Fremgang. '+det,ts,'fremgang'):fin('warn','Ingen fremgang','','Ingen tydelig fremgang i pas med opbygning. '+det,ts,'niveau')}
+  if(goal==='maint')return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||vRow||recLine||trendL,(vRes.line==='Fald under vedligehold'?'':'Niveauet holdes. ')+det,ts);
   if(goal==='rehab'){const a1=F[F.length-2].v,a2=F[F.length-1].v,lim=Math.max(2*sig,Math.abs(a1)*0.1);
     if(a2-a1>lim)return fin('warn','Stort hop sidste pas','',`Stort hop sidste pas: ${fm(a1)} → ${fm(a2)} ${unit}, mere end ${fm(lim)} ${unit}. `+det,ts);
-    return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||recLine||trendL,'Jævn udvikling. '+det,ts)}
-  return ch>thr?fin('warn','Belastningen stiger','','Belastningen stiger, selvom målet er aflastning. '+det,ts):fin('ok','',dlRow||recLine||trendL,'Belastningen holdes nede. '+det,ts);
+    return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||vRow||recLine||trendL,'Jævn udvikling. '+det,ts)}
+  return ch>thr?fin('warn','Belastningen stiger','','Belastningen stiger, selvom målet er aflastning. '+det,ts):fin('ok','',dlRow||vRow||recLine||trendL,'Belastningen holdes nede. '+det,ts);
 }
 const findByName=n=>{for(const d of curPlan().days)for(const it of d.items)if(same(it.name,n))return it;for(const it of bank)if(same(it.name,n))return it;for(const pl of plans)for(const d of pl.days)for(const it of d.items)if(same(it.name,n))return it;return null};
 /* En øvelse er den samme øvelse, også når navnet ændres: registreringer knyttes til øvelsens faste nøgle (ex). */
@@ -657,11 +700,11 @@ function renderAnalysis(){
     <h3 style="margin:14px 0 4px">Øvelser</h3><p class="meta" style="margin:0 0 6px">${esc(pl.name)}: ${w.length?`${w.length} ${w.length===1?'øvelse kræver':'øvelser kræver'} opmærksomhed.`:'Ingen øvelser kræver opmærksomhed lige nu.'}</p>
     ${w.length?`<ul class="alist">${w.map(row).join('')}</ul>`:''}${rest.length?`<details class="amore" ${amoreOpen?'open':''}><summary>Vis ${w.length?'resten af ':''}øvelserne (${rest.length})</summary><ul class="alist">${rest.map(row).join('')}</ul></details>`:''}`
     :'<p class="meta">Der er ingen øvelser i dit aktive program.</p>')+
-    `<details class="asetd" ${asOpen?'open':''}><summary>Indstillinger for analysen</summary><div class="bwrow">${[['weeks','Periode (uger)',S.weeks],['mrae','Mindste relevante ændring (%)',S.mrae],['pause','Grænse for pause (dage)',S.pause]].map(([k,l,v])=>`<div><label for="as-${k}">${l}</label><input id="as-${k}" inputmode="decimal" data-aset="${k}" value="${String(v).replace('.',',')}"></div>`).join('')}</div></details>`+
+    `<details class="asetd" ${asOpen?'open':''}><summary>Indstillinger for analysen</summary><div class="bwrow">${[['weeks','Periode (uger)',S.weeks],['mrae','Mindste relevante ændring (%)',S.mrae],['pause','Grænse for pause (dage)',S.pause],['vrec','Genopbygning efter vedligehold (pas)',S.vrec]].map(([k,l,v])=>`<div><label for="as-${k}">${l}</label><input id="as-${k}" inputmode="decimal" data-aset="${k}" value="${String(v).replace('.',',')}"></div>`).join('')}</div></details>`+
     `<button class="ghost" type="button" data-copyai style="margin-top:10px">Kopiér til Claude</button><textarea id="aiText" readonly hidden style="margin-top:8px;min-height:160px"></textarea>`;
 }
 function aiSummary(){const pl=curPlan(),L=[`Træningsanalyse fra min træningslog (${fmtDate(todayIso)})`,`Aktivt program: ${pl.name}`,'',
-  `Appens regler (fra 15.9.0): Hvert pas får en type ud fra kalenderen: Normal (Opbygning eller ingen hensigt), Vedligehold, Deload eller Test. Syg, Skadet (kropsregion) og ↓ lægges oven på. Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). Udviklingen regnes som en robust trendlinje (Theil–Sen) over de seneste ${AS().weeks} uger gennem normale pas og vedligeholdspas. Deload-, syg-, skadet- og ↓-pas tæller kun med, hvis de ligger på niveau; testpas aldrig. ↓-pas, der indgår i et mønster (2 træningsdage i træk eller 3 af 5 træningsdage i træk), tæller med. En vurdering kræver mindst ${A_MIN} pas over mindst ${A_SPAN} dage. Ændringen regnes fra første til seneste pas i trendlinjen og vurderes mod den største af min typiske variation omkring trendlinjen og en mindste relevante ændring på ${String(AS().mrae).replace('.',',')} %. Fald vurderes på alle pas i trendlinjen; fremgang kun på pas med opbygning siden seneste dag med Vedligehold i kalenderen. Ved genoptræning markeres også et stort hop fra pas til pas. Deload vurderes på, om forslaget blev fulgt, og hvor meget lavere loaden var end de 3 seneste normale pas. Efter deload og efter pause (mere end ${AS().pause} dage, eller Syg/Skadet siden sidste pas) vurderes, om niveauet er tilbage inden for 3 pas; pas under niveau i mellemtiden holdes ude af trendlinjen uden advarsel. Tests måles i kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt) og sammenlignes med forrige gyldige test. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`,''];
+  `Appens regler (fra 15.9.0): Hvert pas får en type ud fra kalenderen: Normal (Opbygning eller ingen hensigt), Vedligehold, Deload eller Test. Syg, Skadet (kropsregion) og ↓ lægges oven på. Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). Udviklingen regnes som en robust trendlinje (Theil–Sen) over de seneste ${AS().weeks} uger gennem normale pas og vedligeholdspas. Deload-, syg-, skadet- og ↓-pas tæller kun med, hvis de ligger på niveau; testpas aldrig. ↓-pas, der indgår i et mønster (2 træningsdage i træk eller 3 af 5 træningsdage i træk), tæller med. En vurdering kræver mindst ${A_MIN} pas over mindst ${A_SPAN} dage. Ændringen regnes fra første til seneste pas i trendlinjen og vurderes mod den største af min typiske variation omkring trendlinjen og en mindste relevante ændring på ${String(AS().mrae).replace('.',',')} %. Fald vurderes på alle pas i trendlinjen; fremgang kun på pas med opbygning siden seneste dag med Vedligehold i kalenderen. Ved genoptræning markeres også et stort hop fra pas til pas. Deload vurderes på, om forslaget blev fulgt, og hvor meget lavere loaden var end de 3 seneste normale pas. Efter deload og efter pause (mere end ${AS().pause} dage, eller Syg/Skadet siden sidste pas) vurderes, om niveauet er tilbage inden for 3 pas; pas under niveau i mellemtiden holdes ude af trendlinjen uden advarsel. Vedligehold (fra 15.14.0): på dage med Vedligehold viser appen færre sæt (sæt % ned) med samme vægt og reps som i seneste normale pas. Vedligeholdspas med færre sæt end normalt indgår ikke i den almindelige trendlinje for volumen og reps/tid i alt; de sammenlignes med hinanden (fra 2. pas mod det første, ved mindst ${A_MIN} pas over ${A_SPAN} dage i en egen trendlinje), og fald i en igangværende vedligeholdsperiode giver advarsel. Appen viser, om vedligehold blev fulgt (færre sæt med samme vægt og reps som planlagt), og efter vedligehold, om niveauet er tilbage inden for ${AS().vrec} pas. For estimeret 1RM, tungeste vægt og bedste sæt tæller vedligeholdspas i den almindelige trendlinje. Tests måles i kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt) og sammenlignes med forrige gyldige test. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`,''];
   pl.days.forEach(d=>{L.push(`## ${d.name}`);d.items.forEach(it=>{const a=analyze(it);L.push(`- ${it.name} | Fokus: ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gættet ud fra reps)':''} | Mål: ${GOAL[a.goal]}${it.uni?' | Unilateral':''}${it.unit==='sec'?' | Måles i sekunder':''}${(it.regions||[]).length?' | Regioner: '+it.regions.join(', '):''}${(it.groups||[]).length?' | Grupper: '+it.groups.join(', '):''}`);L.push(`  Vurdering: ${a.txt}`);if(a.tests.length)L.push('  Tests: '+a.tests.join(' '));
     const es=entries.filter(e=>isEx(e,it)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.ts-y.ts).slice(-6);if(es.length)L.push('  Seneste pas: '+es.map(e=>`${e.date}: ${sumTxt(e)}${dayCtx(e.date)}`).join(' | '));
     const nt=es.filter(e=>e.note).map(e=>`${e.date}: ${e.note}`);if(nt.length)L.push('  Noter: '+nt.join(' | '));if(it.note)L.push('  Fast note: '+it.note)});L.push('')});
@@ -714,26 +757,28 @@ const injForm=()=>`<div class="ed" style="border-radius:12px"><div><label for="i
 const intChips=(attr,cur)=>`<div class="chips" style="margin:0">${Object.entries(INT).map(([k,[l,c]])=>`<button type="button" ${attr}="${k}" aria-pressed="${cur===k}"><i class="sw" style="background:${c}"></i>${l}</button>`).join('')}<button type="button" ${attr}="${attr==='data-dint'?'none':''}" aria-pressed="${!cur}">Ingen</button></div>`;
 /* procentfelter for deload (dag eller uge) */
 const dlFields=(key,lbl)=>{const p=dlGet(key);return `<div class="calblock"><div><b>Deload</b> <span class="meta">· ${lbl}</span></div>${dlPreBtns('data-dlpre="'+key+'" data-dlpreid')}<div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([f,l])=>`<div><label for="dl-${f}">${l} (% ned)</label><input id="dl-${f}" inputmode="numeric" data-dlp="${f}" data-dlkey="${key}" value="${p[f]}"></div>`).join('')}</div>${dlPreEditor()}</div>`};
+/* vedligehold (fra 15.14.0): én indstilling, sæt % ned */
+const vFields=(key,lbl)=>`<div class="calblock"><div><b>Vedligehold</b> <span class="meta">· ${lbl}</span></div><div class="pz"><label for="v-s">Sæt (% ned)</label><input id="v-s" inputmode="numeric" data-vp data-vkey="${key}" value="${vGet(key)}"></div><p class="meta" style="margin:0">Vægt og reps er som i seneste normale pas.</p></div>`;
 /* hensigt for en periode (fra 15.10.0): formular med fra/til, hensigt og ved deload forslag og procenter */
 let perForm=null;
 const perDays=f=>{let a=f.from,b=f.to;if(!a||!b)return[];if(a>b)[a,b]=[b,a];const out=[];for(let x=a;x<=b&&out.length<367;x=addDays(x,1))out.push(x);return out};
 const PERINT=[['build','Opbygning'],['maint','Vedligehold'],['deload','Let / deload'],['test','Test'],['none','Ingen'],['follow','Følg ugens hensigt'],['keep','Ingen ændring']];
 /* træningsdage som rotation (fra 15.12.0): dagene i programmets rækkefølge, kun på i dag og senere */
 const rotPlans=()=>[curPlan(),...plans.filter(p=>p.id!==activePlan)].filter(p=>p.days.length);
-function perFormHtml(){const f=perForm,ds=perDays(f),big=ds.length>366,p=dlClean(f),ch=big||!f.int||f.int==='keep'?0:ds.filter(x=>{const c=intentOn(x);if(f.int==='follow'){const w=wk[monday(x)];return di[x]!==undefined&&c!==(INT[w]?w:null)}if(!c)return false;if(c!==f.int)return true;if(f.int==='deload'){const o=dlPct(x);return o.s!==p.s||o.k!==p.k||o.r!==p.r}return false}).length,rpl=f.rp!=='keep'&&plans.find(x=>x.id===f.rp&&x.days.length),rds=rpl?ds.filter(x=>x>=todayIso):[],rep=big?0:cal.filter(c=>rds.includes(c.date)).length,ok=ds.length&&!big&&f.int&&!(f.int==='keep'&&!rds.length);
+function perFormHtml(){const f=perForm,ds=perDays(f),big=ds.length>366,p=dlClean(f),ch=big||!f.int||f.int==='keep'?0:ds.filter(x=>{const c=intentOn(x);if(f.int==='follow'){const w=wk[monday(x)];return di[x]!==undefined&&c!==(INT[w]?w:null)}if(!c)return false;if(c!==f.int)return true;if(f.int==='deload'){const o=dlPct(x);return o.s!==p.s||o.k!==p.k||o.r!==p.r}if(f.int==='maint')return vPct(x)!==vClean(f.v);return false}).length,rpl=f.rp!=='keep'&&plans.find(x=>x.id===f.rp&&x.days.length),rds=rpl?ds.filter(x=>x>=todayIso):[],rep=big?0:cal.filter(c=>rds.includes(c.date)).length,ok=ds.length&&!big&&f.int&&!(f.int==='keep'&&!rds.length);
   return `<h2 style="margin:22px 0 4px">Planlæg periode</h2><div class="calblock"><div class="bwrow"><div><label for="per-from">Fra</label><input id="per-from" type="date" data-perd="from" value="${f.from}"></div><div><label for="per-to">Til</label><input id="per-to" type="date" data-perd="to" value="${f.to}"></div></div>
   <div><b>Hensigt</b></div><div class="chips" style="margin:0">${PERINT.map(([k,l])=>`<button type="button" data-pint="${k}" aria-pressed="${f.int===k}">${INT[k]?`<i class="sw" style="background:${INT[k][1]}"></i>`:''}${l}</button>`).join('')}</div>
-  ${f.int==='deload'?`<div><b>Deload</b></div>${dlPreBtns('data-ppre')}<div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([k,l])=>`<div><label for="pp-${k}">${l} (% ned)</label><input id="pp-${k}" inputmode="numeric" data-pp="${k}" value="${f[k]}"></div>`).join('')}</div>${dlPreEditor()}`:''}
+  ${f.int==='deload'?`<div><b>Deload</b></div>${dlPreBtns('data-ppre')}<div class="bwrow">${[['s','Sæt'],['k','Vægt'],['r','Reps / sek']].map(([k,l])=>`<div><label for="pp-${k}">${l} (% ned)</label><input id="pp-${k}" inputmode="numeric" data-pp="${k}" value="${f[k]}"></div>`).join('')}</div>${dlPreEditor()}`:''}${f.int==='maint'?`<div><b>Vedligehold</b></div><div class="pz"><label for="pv-s">Sæt (% ned)</label><input id="pv-s" inputmode="numeric" data-pv value="${vClean(f.v)}"></div>`:''}
   <p class="meta" style="margin:0">${ds.length} ${ds.length===1?'dag':'dage'}${ds.length?`: ${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}`:''}${big?' · Højst 366 dage ad gangen.':''}${!f.int&&!big?' · Vælg en hensigt.':''}${f.int==='keep'&&f.rp==='keep'&&!big?' · Vælg hensigt eller træningsdage.':''}${ch?` · ${ch} ${ch===1?'dag har':'dage har'} allerede en hensigt og bliver ændret.`:''}</p>
   <div><b>Træningsdage</b></div><div><label for="per-rp">Program</label><select id="per-rp" data-prp><option value="keep" ${f.rp==='keep'?'selected':''}>Ingen ændring</option>${rotPlans().map(x=>`<option value="${x.id}" ${f.rp===x.id?'selected':''}>${esc(x.name)}${x.id===activePlan?' (aktivt)':''}</option>`).join('')}</select></div>
   ${rpl?`<div><label for="per-rd">Første dag i rækken</label><select id="per-rd" data-prd>${rpl.days.map(x=>`<option value="${x.id}" ${f.rd===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div><p class="meta" style="margin:0">Rækkefølge: ${rpl.days.map(x=>esc(x.name)).join(' → ')}. ${rds.length?`Lægges på ${rds.length} ${rds.length===1?'dag':'dage'} (${shortDate(rds[0])} – ${shortDate(rds[rds.length-1])}).`:'Perioden ligger før i dag – der lægges ingen træningsdage ind.'}${rep?` ${rep} ${rep===1?'planlagt dag bliver':'planlagte dage bliver'} erstattet.`:''}</p>`:''}
   <div class="row"><button class="primary" type="button" data-persave ${ok?'':'disabled'}>Gem</button><button class="ghost" type="button" data-percancel>Annullér</button></div></div>`}
-const perOpen=(a,b)=>{const c=intentOn(a),p=dl.last?dlClean(dl.last):dlPre('sets');perForm={from:a<=b?a:b,to:a<=b?b:a,int:INT[di[a]]||di[a]==='none'?di[a]:(c||null),s:p.s,k:p.k,r:p.r,rp:'keep',rd:null};calWk=null;markForm=false;render();window.scrollTo({top:document.querySelector('[data-perd]')?.getBoundingClientRect().top+scrollY-120||0})};
+const perOpen=(a,b)=>{const c=intentOn(a),p=dl.last?dlClean(dl.last):dlPre('sets');perForm={from:a<=b?a:b,to:a<=b?b:a,int:INT[di[a]]||di[a]==='none'?di[a]:(c||null),s:p.s,k:p.k,r:p.r,v:dl.vlast!=null?vClean(dl.vlast):50,rp:'keep',rd:null};calWk=null;markForm=false;render();window.scrollTo({top:document.querySelector('[data-perd]')?.getBoundingClientRect().top+scrollY-120||0})};
 function dayMarkPanel(date){
   const it=intentOn(date),own=di[date]!=null,wi=INT[wk[monday(date)]]?wk[monday(date)]:null,ms=marksOn(date),n=isoWeek(date);
   return `<div class="calblock"><div><b>Hensigt</b> <span class="meta">· ${it?INT[it][0]:'Ingen'}${own?' – kun denne dag':wi?' – hele uge '+n:''}</span></div>${intChips('data-dint',it)}
   <div class="row">${own?'<button class="ghost" type="button" data-dint="">Følg ugens hensigt</button>':''}<button class="ghost" type="button" data-calwk="${monday(date)}">Hele uge ${n}</button><button class="ghost" type="button" data-perbtn>Planlæg periode</button></div></div>
-  ${it==='deload'?dlFields(dlKey(date),di[date]==='deload'?'kun denne dag':'hele uge '+n):''}
+  ${it==='deload'?dlFields(dlKey(date),di[date]==='deload'?'kun denne dag':'hele uge '+n):''}${it==='maint'?vFields(vKey(date),di[date]==='maint'?'kun denne dag':'hele uge '+n):''}
   <div class="calblock"><b>Markeringer</b>${ms.length?`<ul>${ms.map(m=>`<li class="e"><div>${MARK[m.type][1]} ${MARK[m.type][0]}${m.region?' · '+esc(m.region):''}${m.note?`<div class="dnote">${esc(m.note)}</div>`:''}</div><button class="ghost" type="button" data-mdel="${m.id}">Fjern</button></li>`).join('')}</ul>`:''}
   ${markForm?injForm():`<div class="row">${['rest','sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]}</button>`).join('')}</div>`}</div>`}
 function weekPanel(mon){
@@ -741,7 +786,7 @@ function weekPanel(mon){
   marks.filter(m=>m.date>=mon&&m.date<=sun&&MARK[m.type]).forEach(m=>{const k=m.type+'|'+(m.region||'');(grp[k]=grp[k]||{type:m.type,region:m.region,n:0}).n++});
   return `<h2 style="margin:22px 0 4px">Uge ${n} <span class="meta" style="font-weight:500">· ${shortDate(mon)} – ${shortDate(sun)}</span></h2>
   <div class="calblock"><b>Hensigt for ugen</b>${intChips('data-wint',w)}${own?`<p class="meta" style="margin:0">${own} ${own===1?'dag':'dage'} i ugen har egen hensigt og følger ikke ugen.</p>`:''}</div>
-  ${w==='deload'?dlFields('w:'+mon,'hele uge '+n):''}
+  ${w==='deload'?dlFields('w:'+mon,'hele uge '+n):''}${w==='maint'?vFields('w:'+mon,'hele uge '+n):''}
   <div class="calblock"><b>Markeringer for hele ugen</b>${Object.keys(grp).length?`<ul>${Object.entries(grp).map(([k,g])=>`<li class="e"><div>${MARK[g.type][1]} ${MARK[g.type][0]}${g.region?' · '+esc(g.region):''} <span class="meta">· ${g.n} af 7 dage</span></div><button class="ghost" type="button" data-mgrp="${esc(k)}">Fjern fra ugen</button></li>`).join('')}</ul>`:''}
   ${markForm?injForm():`<div class="row">${['sick','inj'].map(k=>`<button class="ghost" type="button" data-madd="${k}">${MARK[k][1]} ${MARK[k][0]} hele ugen</button>`).join('')}</div><p class="meta" style="margin:0">Fridag sættes på den enkelte dag.</p>`}</div>
   <button class="ghost" type="button" data-wkclose style="margin-top:10px">← Tilbage til ${shortDate(calSel)}</button>`}
@@ -822,6 +867,7 @@ function openTrain(id){open=id;draft=null;if(!id){clearDraft();return}const{it}=
   let sets=clone(src.sets);
   if(!td&&lb){const ks=sets.map(x=>x.kg).filter(k=>k!=null).map(Number),mx=Math.max(...ks);if(ks.length&&mx>ks[0])sets.forEach(x=>{if(x.kg!=null)x.kg=mx})}
   if(!td&&isDeload(d))sets=dlSets(sets,dlPct(d),it.wstep);
+  else if(!td&&isMaint(d))sets=vSets(sets,vPct(d));
   draft={name:it.name,unit:it.unit,dnote:td&&td.note||'',sets,pause:src.pause,uni:!!it.uni,pauseSide:src.pauseSide??it.pauseSide??180,order:it.order||src.order||'side'};persistDraft()}
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.lownote){low[t.dataset.lownote]=t.value;saveP();return}if(t.id==='f-wstep'&&draft){const v=num(t.value);draft.wstep=v>0?v:undefined;persistDraft();return}if(!draft||!t.dataset.k)return;const k=t.dataset.k;
   if(k==='name'){draft.name=t.value;const m=tab==='train'&&(open==='new'||open==='extra')&&bank.find(b=>same(b.name,t.value));
@@ -903,7 +949,7 @@ document.addEventListener('click',ev=>{
   if(d.pint&&perForm){perForm.int=d.pint;render();return}
   if(d.percancel!==undefined){perForm=null;render();return}
   if(d.persave!==undefined&&perForm){const f=perForm,ds=perDays(f);if(!ds.length||ds.length>366||!f.int)return;const p=dlClean(f),rpl=f.rp!=='keep'&&plans.find(x=>x.id===f.rp&&x.days.length),rds=rpl?ds.filter(x=>x>=todayIso):[];if(f.int==='keep'&&!rds.length)return;const msg=[];
-    if(f.int!=='keep'){ds.forEach(x=>{if(f.int==='follow')delete di[x];else di[x]=f.int;if(f.int==='deload')dl.d[x]={...p}});if(f.int==='deload'){dl.last={...p};saveDL()}msg.push(`Hensigt sat for ${ds.length} ${ds.length===1?'dag':'dage'} (${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}).`)}
+    if(f.int!=='keep'){ds.forEach(x=>{if(f.int==='follow')delete di[x];else di[x]=f.int;if(f.int==='deload')dl.d[x]={...p};if(f.int==='maint')dl.vd[x]=vClean(f.v)});if(f.int==='deload'){dl.last={...p};saveDL()}if(f.int==='maint'){dl.vlast=vClean(f.v);saveDL()}msg.push(`Hensigt sat for ${ds.length} ${ds.length===1?'dag':'dage'} (${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}).`)}
     if(rds.length){const n=rpl.days.length,si=Math.max(0,rpl.days.findIndex(x=>x.id===f.rd)),rot=uid(),now=Date.now();for(let i=cal.length-1;i>=0;i--)if(rds.includes(cal[i].date))cal.splice(i,1);
       rds.forEach((x,i)=>cal.push({id:uid(),date:x,planId:rpl.id,dayId:rpl.days[(si+i)%n].id,ts:now,rot}));if(rds.includes(dateSel()))applyPlanFor(dateSel());msg.push(`${rpl.name} lagt ind som rotation på ${rds.length} ${rds.length===1?'dag':'dage'} (${shortDate(rds[0])} – ${shortDate(rds[rds.length-1])}).`)}
     saveP();$('status').textContent=msg.join(' ');perForm=null;render();return}
@@ -912,8 +958,8 @@ document.addEventListener('click',ev=>{
   /* hensigt og markeringer */
   if(d.calwk){perForm=null;calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
   if(d.wkclose!==undefined){calWk=null;markForm=false;render();return}
-  if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];if(d.wint==='deload'&&!dl.w[calWk]){dl.w[calWk]=dlClean(dl.last||DL0);saveDL()}saveP();render();return}
-  if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;if(di[calSel]==='deload'&&!dl.d[calSel]){dl.d[calSel]=dlClean(dl.last||DL0);saveDL()}saveP();render();return}
+  if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];if(d.wint==='deload'&&!dl.w[calWk]){dl.w[calWk]=dlClean(dl.last||DL0);saveDL()}if(d.wint==='maint'&&dl.vw[calWk]==null){dl.vw[calWk]=vGet('w:'+calWk);saveDL()}saveP();render();return}
+  if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;if(di[calSel]==='deload'&&!dl.d[calSel]){dl.d[calSel]=dlClean(dl.last||DL0);saveDL()}if(di[calSel]==='maint'&&dl.vd[calSel]==null){dl.vd[calSel]=vGet('d:'+calSel);saveDL()}saveP();render();return}
   if(d.madd){if(d.madd==='inj'){markForm=true;render();const r=$('injreg');if(r)r.focus();return}const ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,d.madd))n++});saveP();if(!n)$('status').textContent=`${MARK[d.madd][0]} er allerede markeret.`;render();return}
   if(d.injcancel!==undefined){markForm=false;render();return}
   if(d.injsave!==undefined){const r=$('injreg').value,nt=$('injnote').value.trim(),ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,'inj',r,nt))n++});saveP();markForm=false;if(!n)$('status').textContent=`Skadet (${r}) er allerede markeret.`;render();return}
@@ -973,7 +1019,7 @@ document.addEventListener('click',ev=>{
   if(d.prog){active=d.prog;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
   if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&isEx(e,it));
-    const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const dlD=isDeload(dt);if(dlD&&+it.wstep>0)v.wstep=+it.wstep;if(dlD){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note;if(!v.wstep)delete ex.wstep}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
+    const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const dlD0=isDeload(dt),vD=isMaint(dt),dlD=dlD0||vD||isTest(dt);if(dlD0&&+it.wstep>0)v.wstep=+it.wstep;if(dlD0){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(vD){const key=vKey(dt),o=key[0]==='d'?dl.vd:dl.vw,k=key.slice(2);if(o[k]==null){o[k]=vGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note;if(!v.wstep)delete ex.wstep}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
     if(!dlD){it.sets=clone(draft.sets);it.pause=draft.pause;if(draft.uni)it.pauseSide=draft.pauseSide;saveP()}saveE();const items=programs.find(p=>p.id===active).items,nx=items.find(x=>!entries.some(e=>e.date===dt&&isEx(e,x)));openTrain(nx?nx.id:null);render();return}
   if(d.undo){entries=entries.filter(e=>e.id!==d.undo);saveE();render();return}
   if(d.opennew!==undefined){open='new';draft={name:'',sets:[{kg:null,reps:null}],pause:90,uni:false,order:'side'};persistDraft();render();$('x-name').focus();return}
@@ -1023,7 +1069,9 @@ document.addEventListener('change',ev=>{
   if(t.dataset.perd&&perForm){perForm[t.dataset.perd]=t.value;render();return}
   if(t.dataset.prp!==undefined&&perForm){perForm.rp=t.value;const pl=plans.find(x=>x.id===t.value);perForm.rd=pl&&pl.days[0]?pl.days[0].id:null;render();return}
   if(t.dataset.prd!==undefined&&perForm){perForm.rd=t.value;render();return}
+  if(t.dataset.pv!==undefined&&perForm){perForm.v=vClean(num(t.value));render();return}
   if(t.dataset.pp&&perForm){perForm[t.dataset.pp]=dlClean({...perForm,[t.dataset.pp]:num(t.value)})[t.dataset.pp];render();return}
+  if(t.dataset.vp!==undefined&&t.dataset.vkey){const key=t.dataset.vkey,o=key[0]==='d'?dl.vd:dl.vw;o[key.slice(2)]=vClean(num(t.value));dl.vlast=o[key.slice(2)];saveDL();render();return}
   if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
   if(t.dataset.move&&t.value){const{p,i}=findItem(t.dataset.move);const[it]=p.items.splice(i,1);const to=dayById(t.value);to.items.push(it);saveP();
@@ -1039,7 +1087,7 @@ document.addEventListener('change',ev=>{
 /* ---------- backup ---------- */
 $('exp').addEventListener('click',()=>{
   const photos={};usedPhotos().forEach(id=>{if(photoCache[id])photos[id]=photoCache[id]});
-  const blob=new Blob([JSON.stringify({version:12,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,as:aset,photos},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:13,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,as:aset,photos},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='traeningslog-'+todayIso+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
@@ -1071,7 +1119,7 @@ $('imp').addEventListener('change',async()=>{
     }
     if(!Array.isArray(data)&&data.photos&&typeof data.photos==='object')for(const[id,url]of Object.entries(data.photos)){if(typeof url==='string'&&url.startsWith('data:image/')){photoCache[id]=url;try{await idb.put(id,url)}catch(e){}}}
     if(!Array.isArray(data)&&Array.isArray(data.ses)){const ms=new Map(ses.map(x=>[x.id,x]));data.ses.filter(x=>x&&x.id&&x.date&&+x.start>0).forEach(x=>ms.set(x.id,x));ses=[...ms.values()];saveS()}
-    if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(data.dl.pre&&typeof data.dl.pre==='object'){dl.pre=Object.assign(obj(dl.pre),data.dl.pre)}if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);saveDL()}
+    if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(data.dl.pre&&typeof data.dl.pre==='object'){dl.pre=Object.assign(obj(dl.pre),data.dl.pre)}if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);Object.assign(dl.vw,obj(data.dl.vw));Object.assign(dl.vd,obj(data.dl.vd));if(dl.vlast==null&&data.dl.vlast!=null)dl.vlast=vClean(data.dl.vlast);saveDL()}
     if(!Array.isArray(data)&&data.as&&typeof data.as==='object'&&!Array.isArray(data.as)){Object.assign(aset,data.as);saveAS()}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
@@ -1090,7 +1138,7 @@ function reloadData(noRender){if(drag||press||importing){reloadPend=true;return}
     const ra=(a,b)=>a.splice(0,a.length,...(Array.isArray(b)?b:[])),ro=(o,b)=>{Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,obj(b))};
     ra(bank,st.bank);bank.forEach(norm);ra(cal,st.cal);ra(bw,st.bw);ra(marks,st.marks);ro(wk,st.wk);ro(di,st.di);ro(low,st.low);programs=curPlan().days;if(!plans.find(x=>x.id===editPlan))editPlan=activePlan}
   ses=load(KS,[]);if(!Array.isArray(ses))ses=[];
-  dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);
+  dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);dl.vw=obj(dl.vw);dl.vd=obj(dl.vd);
   aset=load(KAS,null);if(!aset||typeof aset!=='object'||Array.isArray(aset))aset={};
   active=load(KA,null);pActive=load(KPA,null);if(!noRender)render()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadData()});
