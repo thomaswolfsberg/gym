@@ -319,7 +319,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.19.0',APP_DATE='17. dec. 2026';
+const APP_VERSION='15.20.0',APP_DATE='17. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -418,7 +418,7 @@ function renderTrain(){
   const dlDay=isDeload(dateSel()),dlp=dlDay?dlPct(dateSel()):null;
   const vDay=isMaint(dateSel()),vp=vDay?vPct(dateSel()):0;
   $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:vDay?`<div class="editbar"><div><b>Vedligehold:</b> sæt −${vp} %</div></div>`:'';
-  {const pt=lowPattern();$('patBox').innerHTML=pt.on?`<div class="editbar"><div><b>Flere pas under forventning</b> – mulig utilstrækkelig restitution (${pt.txt}).</div></div>`:''}
+  {const pt=lowPattern();$('patBox').innerHTML=(pt.on?`<div class="editbar"><div><b>Flere pas under forventning</b> – mulig utilstrækkelig restitution (${pt.txt}).</div></div>`:'')+(gOn()&&gdGet().bad?`<div class="editbar"><div>Garmin-nøglen blev afvist – lav en ny i Garmin Connect</div></div>`:'')}
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
   $('chips').innerHTML=programs.map(p=>`<button type="button" data-prog="${p.id}" aria-pressed="${p.id===active}">${esc(p.name)}</button>`).join('');
   const d=dateSel(),prog=programs.find(p=>p.id===active);
@@ -689,7 +689,7 @@ function analyze(it){
   info.push(...vRes.info);if(vRes.warn)warns.push(vRes.warn);if(vRes.line)vLine=vRes.line;
   const vRow=P.length&&P[P.length-1].type==='vedl'?vLine:'';
   /* fra 15.15.0: holdt forslaget fra Træn ved seneste registrering? Ingen årsag nævnes – kun hvad der var ændret siden passet, forslaget byggede på (oplysning uden rød markering) */
-  let planRow='';{const q=P[P.length-1];if(q&&q.type!=='test'){const e=q.es[q.es.length-1],pl=planOf(e,it);if(pl&&!planHeld(e,pl)){const ch=planChanges(e,pl);planRow='Planen holdt ikke';info.push(`Planen holdt ikke: ${sumTxt(e)} mod planlagt ${sumTxt({...pl,unit:e.unit,uni:e.uni})}.`+(ch.length?` Ændret siden sidst: ${ch.join(', ')}.`:''))}}}
+  let planRow='';{const q=P[P.length-1];if(q&&q.type!=='test'){const e=q.es[q.es.length-1],pl=planOf(e,it);if(pl&&!planHeld(e,pl)){const ch=planChanges(e,pl);planRow='Planen holdt ikke';gPlanD[entKey(e)]=e.date;info.push(`Planen holdt ikke: ${sumTxt(e)} mod planlagt ${sumTxt({...pl,unit:e.unit,uni:e.uni})}.`+(ch.length?` Ændret siden sidst: ${ch.join(', ')}.`:''))}}}
   /* niveau tilbage efter deload / pause */
   let recLine='';const rl=rec.filter(r=>dayNum(r.d)>=t0).pop();
   if(rl){const k=KN[rl.kind];
@@ -777,12 +777,15 @@ function renderAnalysis(){
     `<button class="ghost" type="button" data-copyai style="margin-top:10px">Kopiér til Claude</button><textarea id="aiText" readonly hidden style="margin-top:8px;min-height:160px"></textarea>`;
 }
 function aiSummary(){const pl=curPlan(),L=[`Træningsanalyse fra min træningslog (${fmtDate(todayIso)})`,`Aktivt program: ${pl.name}`,'',
-  `Appens regler (fra 15.9.0): Hvert pas får en type ud fra kalenderen: Normal (Opbygning eller ingen hensigt), Vedligehold, Deload eller Test. Syg, Skadet (kropsregion) og ↓ lægges oven på. Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). Udviklingen regnes som en robust trendlinje (Theil–Sen) over de seneste ${AS().weeks} uger gennem normale pas og vedligeholdspas. Deload-, syg-, skadet- og ↓-pas tæller kun med, hvis de ligger på niveau; testpas aldrig. ↓-pas, der indgår i et mønster (2 træningsdage i træk eller 3 af 5 træningsdage i træk), tæller med. En vurdering kræver mindst ${A_MIN} pas over mindst ${A_SPAN} dage. Ændringen regnes fra første til seneste pas i trendlinjen og vurderes mod den største af min typiske variation omkring trendlinjen og en mindste relevante ændring på ${String(AS().mrae).replace('.',',')} %. Fald vurderes på alle pas i trendlinjen; fremgang kun på pas med opbygning siden seneste dag med Vedligehold i kalenderen. Ved genoptræning markeres også et stort hop fra pas til pas. Deload vurderes på, om forslaget blev fulgt, og hvor meget lavere loaden var end de 3 seneste normale pas. Efter deload og efter pause (mere end ${AS().pause} dage, eller Syg/Skadet siden sidste pas) vurderes, om niveauet er tilbage inden for ${AS().drec} pas; pas under niveau i mellemtiden holdes ude af trendlinjen uden advarsel. Vedligehold (fra 15.14.0): på dage med Vedligehold viser appen færre sæt (sæt % ned) med samme vægt og reps som i seneste normale pas. Vedligeholdspas med færre sæt end normalt indgår ikke i den almindelige trendlinje for volumen og reps/tid i alt; de sammenlignes med hinanden (fra 2. pas mod det første, ved mindst ${A_MIN} pas over ${A_SPAN} dage i en egen trendlinje), og fald i en igangværende vedligeholdsperiode giver advarsel. Appen viser, om vedligehold blev fulgt (færre sæt med samme vægt og reps som planlagt), og efter vedligehold, om niveauet er tilbage inden for ${AS().vrec} pas. For estimeret 1RM, tungeste vægt og bedste sæt tæller vedligeholdspas i den almindelige trendlinje. Pause og failure/RIR (fra 15.15.0): pause mellem sæt, ved unilaterale øvelser også pause mellem sider / ved hvert sideskift og rækkefølgen, samt valget failure/RIR (failure = 0) indgår som faktorer i samme beregning som trendlinjen (regression med flere forklarende variable). En faktor bestemmes kun ud fra mine egne registreringer i perioden og bruges kun, når 95 %-sikkerhedsintervallet ikke rummer nul; ellers bruges den ikke, og analysen er som uden faktorer. Når en faktor bruges, sammenlignes hver registrering med det forventede tal ved dens egen pause og valg – også ved niveau tilbage, vedligehold, stort hop og vurderingen af, om deload-, syg-, skadet- og ↓-pas er på niveau, men ikke ved deloadens load, \"fulgt\" og tests – og trendens tal er udtrykt ved forholdene ved den seneste registrering, der indgår i beregningen. Registreringer uden oplyst failure/RIR tæller med, men ikke i RIR-faktoren. Træn viser et forslag; holdt det ikke ved seneste registrering, står \"Planen holdt ikke\" med det udførte mod det planlagte og hvad der var ændret siden passet, forslaget byggede på – appen nævner ingen årsag. Ved hver registrering står pauser, rækkefølge og failure/RIR i ( ). Tests måles i kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt) og sammenlignes med forrige gyldige test. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`,''];
+  `Appens regler (fra 15.9.0): Hvert pas får en type ud fra kalenderen: Normal (Opbygning eller ingen hensigt), Vedligehold, Deload eller Test. Syg, Skadet (kropsregion) og ↓ lægges oven på. Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). Udviklingen regnes som en robust trendlinje (Theil–Sen) over de seneste ${AS().weeks} uger gennem normale pas og vedligeholdspas. Deload-, syg-, skadet- og ↓-pas tæller kun med, hvis de ligger på niveau; testpas aldrig. ↓-pas, der indgår i et mønster (2 træningsdage i træk eller 3 af 5 træningsdage i træk), tæller med. En vurdering kræver mindst ${A_MIN} pas over mindst ${A_SPAN} dage. Ændringen regnes fra første til seneste pas i trendlinjen og vurderes mod den største af min typiske variation omkring trendlinjen og en mindste relevante ændring på ${String(AS().mrae).replace('.',',')} %. Fald vurderes på alle pas i trendlinjen; fremgang kun på pas med opbygning siden seneste dag med Vedligehold i kalenderen. Ved genoptræning markeres også et stort hop fra pas til pas. Deload vurderes på, om forslaget blev fulgt, og hvor meget lavere loaden var end de 3 seneste normale pas. Efter deload og efter pause (mere end ${AS().pause} dage, eller Syg/Skadet siden sidste pas) vurderes, om niveauet er tilbage inden for ${AS().drec} pas; pas under niveau i mellemtiden holdes ude af trendlinjen uden advarsel. Vedligehold (fra 15.14.0): på dage med Vedligehold viser appen færre sæt (sæt % ned) med samme vægt og reps som i seneste normale pas. Vedligeholdspas med færre sæt end normalt indgår ikke i den almindelige trendlinje for volumen og reps/tid i alt; de sammenlignes med hinanden (fra 2. pas mod det første, ved mindst ${A_MIN} pas over ${A_SPAN} dage i en egen trendlinje), og fald i en igangværende vedligeholdsperiode giver advarsel. Appen viser, om vedligehold blev fulgt (færre sæt med samme vægt og reps som planlagt), og efter vedligehold, om niveauet er tilbage inden for ${AS().vrec} pas. For estimeret 1RM, tungeste vægt og bedste sæt tæller vedligeholdspas i den almindelige trendlinje. Pause og failure/RIR (fra 15.15.0): pause mellem sæt, ved unilaterale øvelser også pause mellem sider / ved hvert sideskift og rækkefølgen, samt valget failure/RIR (failure = 0) indgår som faktorer i samme beregning som trendlinjen (regression med flere forklarende variable). En faktor bestemmes kun ud fra mine egne registreringer i perioden og bruges kun, når 95 %-sikkerhedsintervallet ikke rummer nul; ellers bruges den ikke, og analysen er som uden faktorer. Når en faktor bruges, sammenlignes hver registrering med det forventede tal ved dens egen pause og valg – også ved niveau tilbage, vedligehold, stort hop og vurderingen af, om deload-, syg-, skadet- og ↓-pas er på niveau, men ikke ved deloadens load, \"fulgt\" og tests – og trendens tal er udtrykt ved forholdene ved den seneste registrering, der indgår i beregningen. Registreringer uden oplyst failure/RIR tæller med, men ikke i RIR-faktoren. Træn viser et forslag; holdt det ikke ved seneste registrering, står \"Planen holdt ikke\" med det udførte mod det planlagte og hvad der var ændret siden passet, forslaget byggede på – appen nævner ingen årsag. Ved hver registrering står pauser, rækkefølge og failure/RIR i ( ). Tests måles i kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt) og sammenlignes med forrige gyldige test. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`+(gOn()?` Garmin (fra 15.20.0): afsnittet "Garmin pr. pas" viser tal fra Garmin-uret ved hvert pas: puls gennemsnit/maks., Training Effect aerob/anaerob og kalorier fra urets styrkeaktivitet, Body Battery ved passets start samt HRV (nattens gennemsnit, 7-dages gennemsnit) og søvn (længde og score) fra natten, der slutter på passets dato. Tallene indgår ikke i appens vurdering.`:''),''];
   pl.days.forEach(d=>{L.push(`## ${d.name}`);d.items.forEach(it=>{const a=analyze(it);L.push(`- ${it.name} | Fokus: ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gættet ud fra reps)':''} | Mål: ${GOAL[a.goal]}${it.uni?' | Unilateral':''}${it.unit==='sec'?' | Måles i sekunder':''}${(it.regions||[]).length?' | Regioner: '+it.regions.join(', '):''}${(it.groups||[]).length?' | Grupper: '+it.groups.join(', '):''}`);L.push(`  Vurdering: ${a.txt}`);if(a.tests.length)L.push('  Tests: '+a.tests.join(' '));
     const es=entries.filter(e=>isEx(e,it)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.ts-y.ts).slice(-6);if(es.length)L.push('  Seneste pas: '+es.map(e=>{const z=[pzPlain(e,(e.sets||[]).length),e.rir!=null?rirTxt(e.rir):''].filter(Boolean).join(' · ');return`${e.date}: ${sumTxt(e)}${z?' ('+z+')':''}${dayCtx(e.date)}`}).join(' | '));
     const nt=es.filter(e=>e.note).map(e=>`${e.date}: ${e.note}`);if(nt.length)L.push('  Noter: '+nt.join(' | '));if(it.note)L.push('  Fast note: '+it.note)});L.push('')});
   ['reg','grp'].forEach(v=>{const gd=groupData(pl,v).filter(([g])=>g!=='Uden gruppe');if(gd.length){L.push(`## Grupper: ${GV[v]}`);gd.forEach(([g,arr])=>L.push('- '+groupLine(g,arr)));L.push('')}});
   {const pt=lowPattern();if(pt.on){L.push('Flere pas under forventning – mulig utilstrækkelig restitution ('+pt.txt+').');L.push('')}}
+  if(gOn()){const n=AS().weeks*7,a=addDays(todayIso,-n),ds=[...new Set(entries.map(e=>e.date))].filter(d=>d>=a&&d<=todayIso).sort();
+    L.push('## Garmin pr. pas');
+    ds.forEach(d=>L.push(`- ${d}: ${gLine(d,false)}`));if(!ds.length)L.push('Ingen pas i perioden.');L.push('')}
   L.push('## Hensigt og markeringer (seneste 12 uger)');let any=false;
   for(let s=addDays(monday(todayIso),-77);s<=monday(todayIso);s=addDays(s,7)){const days=Array.from({length:7},(_,i)=>addDays(s,i)),w=INT[wk[s]]?wk[s]:null,own=days.filter(x=>di[x]!=null),ms=marks.filter(m=>m.date>=s&&m.date<=days[6]&&MARK[m.type]).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),lw=days.filter(x=>low[x]!=null);
     if(!w&&!own.length&&!ms.length&&!lw.length)continue;any=true;
@@ -803,7 +806,7 @@ function renderHist(){
   renderAnalysis();
   const f=devSel;$('chartBox').hidden=!f;const fi=f&&(itemByKey(f)||(f.startsWith('n:')?findByName(keyName(f)):null)),fa=fi&&analyze(fi);
   if(!metricUser)metric=fa&&fa.mk?CHARTKEY[fa.mk]:null;
-  $('adet').innerHTML=fa?`<b>${FOCUS[fa.focus]}${fa.guess&&fa.focus!=='tech'?' (gæt ud fra reps)':''} · ${GOAL[fa.goal]}</b><br><span class="${fa.st==='warn'?'flag':''}">${esc(fa.txt)}</span>${fa.tests&&fa.tests.length?`<br><span class="meta">${fa.tests.map(esc).join('<br>')}</span>`:''}`:'';
+  $('adet').innerHTML=fa?`<b>${FOCUS[fa.focus]}${fa.guess&&fa.focus!=='tech'?' (gæt ud fra reps)':''} · ${GOAL[fa.goal]}</b><br><span class="${fa.st==='warn'?'flag':''}">${esc(fa.txt)}</span>${fa.tests&&fa.tests.length?`<br><span class="meta">${fa.tests.map(esc).join('<br>')}</span>`:''}${gOn()&&/Planen holdt ikke:/.test(fa.txt)?(()=>{const ld=gPlanD[f];return ld?`<br><span class="meta">Garmin ${shortDate(ld)}: ${esc(gLine(ld,true))}</span>`:''})():''}`:'';
   if(!f){$('hist').innerHTML='<p class="empty">Når du har registreret træning, kan du følge udviklingen i hver øvelse her.</p>';return}
   chartAna=fa||null;renderChart(f);
   const list=entries.filter(e=>entKey(e)===f).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.ts-b.ts);
@@ -901,7 +904,7 @@ function renderCal(){
     /* glemt Start pas: tider kan lægges ind bagefter på en dag med registrerede øvelser */
     +(es.length&&calSel<=todayIso?(sesEdit==='new:'+calSel?sesForm('new:'+calSel,'',''):`<button class="ghost" type="button" data-sesedit="new:${calSel}">+ Tilføj pas</button>`):'');
   if(!es.length&&ss.length)panel+=`<div class="calblock">${sesHtml}</div>`;
-  if(es.length)panel+=`<div class="calblock done"><div><b>Trænet: ${esc(lbl)}</b><div class="tot">${es.length} ${es.length===1?'øvelse':'øvelser'} · ${tot.sets} sæt · ${tot.reps} reps · ${Math.round(tot.load).toLocaleString('da-DK')} kg${tot.secs?` · ${fmtPause(tot.secs)} holdt`:''}${sdur?` · ${durTxt(sdur)}`:''}</div>${sesHtml}${tot.noBW?'<div class="meta">Registrér din kropsvægt under Indstillinger for at få kropsvægtsøvelser med i load.</div>':''}</div><ul>${es.map(e=>`<li class="e"><button type="button" class="hname" data-hex="${esc(entKey(e))}">${esc(exName(e))}</button><div>${nums(e)}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>${lowField(calSel)}</div>`;
+  if(es.length)panel+=`<div class="calblock done"><div><b>Trænet: ${esc(lbl)}</b><div class="tot">${es.length} ${es.length===1?'øvelse':'øvelser'} · ${tot.sets} sæt · ${tot.reps} reps · ${Math.round(tot.load).toLocaleString('da-DK')} kg${tot.secs?` · ${fmtPause(tot.secs)} holdt`:''}${sdur?` · ${durTxt(sdur)}`:''}</div>${gOn()&&(low[calSel]!=null||es.some(gPlanBroke))?`<div class="meta">Garmin: ${esc(gLine(calSel,true))}</div>`:''}${sesHtml}${tot.noBW?'<div class="meta">Registrér din kropsvægt under Indstillinger for at få kropsvægtsøvelser med i load.</div>':''}</div><ul>${es.map(e=>`<li class="e"><button type="button" class="hname" data-hex="${esc(entKey(e))}">${esc(exName(e))}</button><div>${nums(e)}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>${lowField(calSel)}</div>`;
   panel+=pls.map(c=>{const f=findDay(c.planId,c.dayId),miss=!es.length&&calSel<todayIso,more=c.series&&cal.filter(x=>x.series===c.series&&x.date>c.date).length;
     return `<div class="calblock ${miss?'miss':''}"><div><b>${f?'Planlagt: '+esc(f.d.name):'Træningsdagen findes ikke længere'}</b>${f?` <span class="meta">· ${esc(f.pl.name)}${f.pl.id===activePlan?'':' (ikke aktivt)'}</span>`:''}${c.series?'<div class="meta">Gentages hver uge</div>':''}${miss?'<div class="meta" style="color:var(--acc)">Ikke gennemført</div>':''}${es.length?'<div class="meta">Gennemført</div>':''}</div>
     ${calMoveId===c.id?`<div><label for="calmovedate">Flyt til dato</label><input id="calmovedate" type="date" value="${c.date}"></div><div class="row"><button class="primary" type="button" data-calmovesave="${c.id}">Gem</button><button class="ghost" type="button" data-calmovecancel>Annullér</button></div>`
@@ -936,7 +939,7 @@ function render(){
 
 /* ---------- Indstillinger: Garmin (fra 15.17.0) ----------
    Tilvalg, slået fra som udgangspunkt. Nøgle og til/fra gemmes kun på telefonen (egen nøgle i localStorage) og kommer ikke med i backup.
-   Slået fra henter appen intet fra Garmin. "Gem rådata som fil" henter via funktionen på Vercel (gym-garmin) og gemmer svaret uændret. Intet Garmin-data gemmes i appen. */
+   Slået fra henter appen intet fra Garmin. "Gem rådata som fil" henter via funktionen på Vercel (gym-garmin) og gemmer svaret uændret. Fra 15.20.0 gemmes de tal, appen bruger (se "Garmin trin 2" nedenfor). */
 const KG='traeningslog-garmin-v1',GARMIN_URL='https://gym-garmin.vercel.app/api/garmin';
 const gGet=()=>{const g=load(KG,null);return g&&typeof g==='object'&&!Array.isArray(g)?g:{}};
 let gBusy=false,gMsg='',gDate=todayIso;
@@ -947,6 +950,7 @@ function renderSet(){const g=gGet(),has=typeof g.key==='string'&&g.key!=='',S=AS
   $('garminBox').innerHTML=!g.on?`<p class="meta" style="margin:0 0 8px">Garmin er slået fra. Appen henter intet fra Garmin.</p><button class="ghost" type="button" data-gon>Slå Garmin til</button>`
   :`<p class="meta" style="margin:0 0 8px">Garmin er slået til. Nøglen gemmes kun på denne telefon og kommer ikke med i backup.</p>
   <div>${has?`<p style="margin:0 0 8px">Nøgle gemt på denne telefon.</p><button class="ghost" type="button" data-gkeydel>Slet nøgle</button>`:`<label for="g-key">Garmin-nøgle</label><div class="row"><input id="g-key" type="password" autocomplete="off" style="flex:1;width:auto"><button class="ghost" type="button" data-gkeysave>Gem nøgle</button></div>`}</div>
+  ${has?`<p style="margin:18px 0 8px">${esc(gStatusTxt())}</p><button class="ghost" type="button" data-gsync ${gRun?'disabled':''}>${gRun?'Henter …':'Hent nu'}</button>`:''}
   <h3 style="margin:18px 0 6px">Rådata</h3><div class="small"><label for="g-date">Dato</label><input id="g-date" type="date" value="${esc(gDate)}"></div>
   <button class="primary" type="button" data-graw ${has&&!gBusy?'':'disabled'} style="width:100%">${gBusy?'Henter …':'Gem rådata som fil'}</button>
   <p class="meta" style="margin:6px 0 0">Henter HRV, søvn, Body Battery og aktiviteter for datoen og dagen før og gemmer Garmins svar uændret som fil.</p>
@@ -963,6 +967,87 @@ async function gRaw(){const g=gGet(),date=gDate;if(!g.on||!g.key||gBusy||!/^\d{4
       gMsg=`Rådata gemt som fil (garmin-raadata-${date}.json).`+(bad?` ${bad} af ${n} svar fra Garmin var fejl – de står i filen.`:'')}
   }catch(e){gMsg='Ingen forbindelse.'}
   gBusy=false;render()}
+
+/* ---------- Garmin trin 2 (fra 15.20.0): tallene i appen ----------
+   Beslutninger: claude/idéer.md og claude/plan-garmin-trin2.md. Tallene gemmes for sig (traeningslog-garmin-data-v1) og kommer med i backup; nøglen (traeningslog-garmin-v1) gør ikke.
+   Hentes automatisk, når appen åbnes eller kommer frem igen, højst én gang i timen, for alle dage i analysens periode, der mangler tal. Ændrer ikke programmet, forslagene eller analysens vurdering. */
+const KGD='traeningslog-garmin-data-v1';
+const gPlanD={}; /* datoen for passet med "Planen holdt ikke" pr. øvelse (sættes af analysen) */
+const gdGet=()=>{const g=load(KGD,null),o=g&&typeof g==='object'&&!Array.isArray(g)?g:{};o.nat=obj(o.nat);o.pas=obj(o.pas);return o};
+const gOn=()=>!!gGet().on;
+const gUtc=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(s||'');return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):NaN};
+const gJson=t=>{try{return JSON.parse(t)}catch(e){return null}};
+const gFinal=x=>!!x&&(x.s==='ok'||x.s==='none');
+const gOld=d=>d<=addDays(todayIso,-3);
+/* dage, der mangler tal: alle nætter i analysens periode + pas (dage med registrerede øvelser) */
+function gNeed(){const n=AS().weeks*7,a=addDays(todayIso,-n),gd=gdGet(),pd=new Set(entries.map(e=>e.date)),out=[];
+  for(let d=a;d<=todayIso;d=addDays(d,1)){if(!gFinal(gd.nat[d])||(pd.has(d)&&!gFinal(gd.pas[d])))out.push(d)}return out}
+let gRun=false;
+async function gSync(force){const g=gGet();if(!g.on||!g.key||gRun)return;let gd=gdGet();
+  if(!force&&(gd.bad||(gd.sidst&&Date.now()-gd.sidst<36e5)))return;
+  const need=gNeed();gd.sidst=Date.now();if(!need.length){delete gd.msg;save(KGD,gd);if(tab==='set')render();return}
+  save(KGD,gd);gRun=true;if(tab==='set')render();let msg='',bad=false,ok=false;
+  try{for(let i=0;i<need.length;){const fra=need[i];let til=addDays(fra,13);if(til>todayIso)til=todayIso;
+      const r=await fetch(GARMIN_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:g.key,fra,til})});
+      if(r.status===401){bad=true;msg='Nøglen blev afvist af Garmin.';break}
+      if(r.status===502){let j={};try{j=await r.json()}catch(e){}msg=j.fejl==='intet token fra Garmin'?'Garmin svarede uden adgangstoken.':j.garminStatus?`Garmin svarede med en fejl (kode ${j.garminStatus}).`:'Ingen forbindelse til Garmin.';break}
+      if(!r.ok){msg=`Fejl fra Garmin-funktionen (${r.status}).`;break}
+      gApply(await r.json());ok=true;while(i<need.length&&need[i]<=til)i++}
+  }catch(e){msg='Ingen forbindelse.'}
+  gd=gdGet();gd.msg=msg;if(bad)gd.bad=true;else if(ok)delete gd.bad;if(ok&&!msg)gd.ok=Date.now();save(KGD,gd);gRun=false;render()}
+/* Garmins svar for en periode lægges ind; kun dage, der ikke er færdige, ændres. Kun et faktisk tomt svar tæller som "ingen tal" (ikke en fejl eller en dag, der ikke blev hentet) */
+function gApply(j){if(!j||typeof j!=='object')return;const gd=gdGet(),dage=obj(j.dage);let sesCh=false;
+  Object.entries(dage).forEach(([d,x])=>{if(gFinal(gd.nat[d])||!x)return;const h=x.hrv||{},s=x.soevn||{};
+    const hj=h.status===200?gJson(h.svar):null,hs=hj&&hj.hrvSummary||null,hEmpty=h.status===204||(!!hj&&!(hs&&hs.lastNightAvg!=null));
+    const sj=s.status===200?gJson(s.svar):null,sEmpty=s.status===204||(!!sj&&sj.sleepTimeSeconds==null);
+    const n={};if(hs&&hs.lastNightAvg!=null){n.hrv=hs.lastNightAvg;if(hs.weeklyAvg!=null)n.hrv7=hs.weeklyAvg}
+    if(sj&&sj.sleepTimeSeconds!=null){n.sv=sj.sleepTimeSeconds;const sc=((sj.sleepScores||{}).overall||{}).value;if(sc!=null)n.sc=sc}
+    const pv=obj(gd.nat[d]),m={};['hrv','hrv7','sv','sc'].forEach(k=>{if(n[k]!=null)m[k]=n[k];else if(pv[k]!=null)m[k]=pv[k]}); /* tal fra en tidligere, delvis hentning bevares */
+    const hOk=m.hrv!=null||hEmpty,sOk=m.sv!=null||sEmpty,has=m.hrv!=null||m.sv!=null; /* en del, der fejlede, hentes igen */
+    if(has&&hOk&&sOk)gd.nat[d]={s:'ok',...m};else if(has)gd.nat[d]={s:'wait',...m};else if(hEmpty&&sEmpty)gd.nat[d]={s:gOld(d)?'none':'wait'}});
+  /* pas: kun når alle sider med aktiviteter og Body Battery er hentet uden fejl */
+  const as=Array.isArray(j.aktiviteter)?j.aktiviteter:[],bbR=j.body_battery||{};
+  if(as.length&&as.every(a=>a&&a.status===200&&Array.isArray(gJson(a.svar)))&&bbR.status===200&&Array.isArray(gJson(bbR.svar))&&!j.ufaerdig){
+    const acts=as.flatMap(a=>gJson(a.svar)).filter(a=>a&&a.activityType&&a.activityType.typeKey==='strength_training').map(a=>{const st=gUtc(a.startTimeGMT),en=gUtc(a.endTimeGMT);return{a,st,en:isNaN(en)?st+(+a.duration||0)*1000:en,d:String(a.startTimeLocal||'').slice(0,10)}}).filter(x=>!isNaN(x.st));
+    const bbv=[];(gJson(bbR.svar)||[]).forEach(r=>(r&&Array.isArray(r.bodyBatteryValuesArray)?r.bodyBatteryValuesArray:[]).forEach(p=>{if(Array.isArray(p)&&p[1]!=null&&+p[0]>0)bbv.push([+p[0],+p[1]])}));
+    const sEnd=s=>s.end||new Date(s.date+'T00:00').getTime()+864e5; /* et pas uden sluttid kobles med aktiviteter frem til dagens slutning */
+    const pd=new Set(entries.map(e=>e.date)),rs=runSes(),free=(a,z,self)=>!ses.some(o=>o!==self&&a<(o.end||Date.now())&&z>o.start);
+    for(let d=j.fra;d&&d<=j.til;d=addDays(d,1)){if(!pd.has(d)||gFinal(gd.pas[d]))continue;
+      const sd=sesOn(d);if(rs&&rs.date===todayIso&&d===todayIso)continue; /* et pas i dag hentes først, når det er slut */
+      let lk=sd.length?acts.filter(x=>sd.some(s=>x.st<=sEnd(s)&&x.en>=s.start)):acts.filter(x=>x.d===d);
+      /* huller: urets tider udfylder kun manglende tider og må ikke give overlap */
+      if(lk.length){const a0=Math.min(...lk.map(x=>x.st)),z0=Math.max(...lk.map(x=>x.en));
+        if(!sd.length){if(free(a0,z0,null)){ses.push({id:uid(),date:d,start:a0,end:z0});sesCh=true}}
+        else sd.forEach(s=>{if(s.end)return;const z=Math.max(...lk.filter(x=>x.st<=sEnd(s)&&x.en>=s.start).map(x=>x.en));if(z>s.start&&free(s.start,z,s)){s.end=z;sesCh=true}})}
+      const sd2=sesOn(d),start=sd2.length?Math.min(...sd2.map(s=>s.start)):lk.length?Math.min(...lk.map(x=>x.st)):null;
+      const p={};if(start!=null){const c=bbv.filter(([t])=>t<=start&&start-t<=18e5).sort((x,y)=>y[0]-x[0])[0];if(c)p.bb=c[1]}
+      if(lk.length){const w=lk.filter(x=>x.a.averageHR!=null),dur=x=>Math.max(1,x.en-x.st);
+        if(w.length)p.hr=Math.round(w.reduce((s,x)=>s+x.a.averageHR*dur(x),0)/w.reduce((s,x)=>s+dur(x),0));
+        const mx=k=>{const v=lk.map(x=>x.a[k]).filter(v=>v!=null);return v.length?Math.max(...v):undefined};
+        p.hrmax=mx('maxHR');p.tea=mx('aerobicTrainingEffect');p.tean=mx('anaerobicTrainingEffect');
+        const kc=lk.map(x=>x.a.calories).filter(v=>v!=null);if(kc.length)p.kcal=Math.round(kc.reduce((s,v)=>s+v,0));
+        p.st=Math.min(...lk.map(x=>x.st));p.en=Math.max(...lk.map(x=>x.en));Object.keys(p).forEach(k=>{if(p[k]===undefined)delete p[k]})}
+      gd.pas[d]={s:lk.length?'ok':gOld(d)?'none':'wait',...p}}}
+  save(KGD,gd);if(sesCh)saveS()}
+/* tekst og normalt niveau */
+const gF1=v=>(Math.round(v*10)/10).toFixed(1).replace('.',','),gPct=(v,n)=>{const p=n?(v-n)/n*100:0;return(p>=0?'+':'−')+Math.abs(Math.round(p))+' %'};
+const gNormalPas=d=>ptype(d)==='normal'&&low[d]==null&&!sickOn(d)&&!marks.some(m=>m.date===d&&m.type==='inj');
+function gNorm(d){const gd=gdGet(),n=AS().weeks*7,a=addDays(todayIso,-n),lbl=trainedLabel(d),P=[],N=[];
+  for(let x=a;x<=todayIso;x=addDays(x,1)){const p=gd.pas[x],q=gd.nat[x];if(p&&gNormalPas(x)&&entries.some(e=>e.date===x))P.push({x,p,same:trainedLabel(x)===lbl});if(q&&(q.hrv!=null||q.sv!=null)&&!sickOn(x))N.push(q)}
+  const m=(arr,k,min)=>{const v=arr.map(o=>o[k]).filter(v=>v!=null);return v.length>=min?medv(v):null};
+  const S=P.filter(o=>o.same).map(o=>o.p);
+  return{hr:m(S,'hr',3),hrmax:m(S,'hrmax',3),tea:m(S,'tea',3),tean:m(S,'tean',3),kcal:m(S,'kcal',3),bb:m(P.map(o=>o.p),'bb',3),hrv:m(N,'hrv',14),sv:m(N,'sv',14),sc:m(N,'sc',14)}}
+function gLine(d,norm){const gd=gdGet(),p=gd.pas[d]||{},q=gd.nat[d]||{},N=norm?gNorm(d):{},t=[],sv=s=>durTxt(s*1000);
+  if(p.hr!=null||p.hrmax!=null)t.push(`Puls ${p.hr??'–'}/${p.hrmax??'–'}`+(N.hr!=null&&p.hr!=null?` (normalt ${Math.round(N.hr)}/${N.hrmax!=null?Math.round(N.hrmax):'–'}, ${gPct(p.hr,N.hr)})`:''));
+  if(p.tea!=null||p.tean!=null)t.push(`TE ${p.tea!=null?gF1(p.tea):'–'}/${p.tean!=null?gF1(p.tean):'–'}`+(N.tea!=null||N.tean!=null?` (normalt ${N.tea!=null?gF1(N.tea):'–'}/${N.tean!=null?gF1(N.tean):'–'})`:''));
+  if(p.kcal!=null)t.push(`${p.kcal} kcal`+(N.kcal!=null?` (normalt ${Math.round(N.kcal)})`:''));
+  if(p.bb!=null)t.push(`Body Battery ${p.bb} ved start`+(N.bb!=null?` (normalt ${Math.round(N.bb)})`:''));
+  if(q.hrv!=null)t.push(`HRV ${q.hrv}`+(norm?(N.hrv!=null?` (normalt ${Math.round(N.hrv)}, ${gPct(q.hrv,N.hrv)})`:''):` (7 dage ${q.hrv7??'–'})`));
+  if(q.sv!=null)t.push(`søvn ${sv(q.sv)}`+(N.sv!=null?` (normalt ${sv(N.sv)})`:'')+(q.sc!=null?`, score ${q.sc}`+(N.sc!=null?` (normalt ${Math.round(N.sc)})`:''):''));
+  if(t.length)return t.join(', ').replace(/^søvn/,'Søvn');return gFinal(gd.pas[d])||gFinal(gd.nat[d])?'ingen Garmin-data':'venter på Garmin'}
+const gPlanBroke=e=>{const it=itemOf(e);if(!it||isTest(e.date))return false;const pl=planOf(e,it);return!!pl&&!planHeld(e,pl)};
+function gStatusTxt(){const gd=gdGet();if(gd.bad)return'Nøglen blev afvist af Garmin.';if(gRun)return'Henter Garmin-tal …';const n=Object.values(gd.pas).filter(p=>p.s==='ok').length;
+  return(gd.msg?gd.msg+' ':'')+`Garmin-tal hentet for ${n} pas`+(gd.ok?`, senest ${shortDate(iso(new Date(gd.ok)))} kl. ${clock(gd.ok)}`:'')+'.'}
 
 /* ---------- handlinger ---------- */
 const findItem=id=>{for(const p of [...plans.flatMap(pl=>pl.days),bankDay()]){const i=p.items.findIndex(x=>x.id===id);if(i>-1)return{p,i,it:p.items[i]}}return{}};
@@ -1131,11 +1216,12 @@ document.addEventListener('click',ev=>{
   if(d.calview){calView=d.calview;calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
   if(d.hex!==undefined){devSel=d.hex;metricUser=false;calView='dev';tab='cal';render();window.scrollTo({top:0});return}
   /* Garmin (fra 15.17.0) */
-  if(d.gon!==undefined){const g=gGet();g.on=true;save(KG,g);gMsg='';render();return}
+  if(d.gon!==undefined){const g=gGet();g.on=true;save(KG,g);gMsg='';render();gSync();return}
   if(d.goff!==undefined){const g=gGet();g.on=false;save(KG,g);gMsg='';render();return}
-  if(d.gkeysave!==undefined){const v=($('g-key').value||'').trim();if(!v){$('g-key').focus();return}const g=gGet();g.key=v;save(KG,g);gMsg='';render();return}
+  if(d.gkeysave!==undefined){const v=($('g-key').value||'').trim();if(!v){$('g-key').focus();return}const g=gGet();g.key=v;save(KG,g);gMsg='';const gd=gdGet();delete gd.bad;delete gd.msg;delete gd.sidst;save(KGD,gd);render();gSync();return}
   if(d.gkeydel!==undefined){askConfirm('Er du sikker på, at du vil slette Garmin-nøglen fra telefonen?',()=>{const g=gGet();delete g.key;save(KG,g);gMsg='';render()});return}
   if(d.graw!==undefined){gRaw();return}
+  if(d.gsync!==undefined){gSync(true);return}
   if(d.tab){if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();return}
   if(d.prog){active=d.prog;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
@@ -1210,7 +1296,7 @@ document.addEventListener('change',ev=>{
 /* ---------- backup ---------- */
 $('exp').addEventListener('click',()=>{
   const photos={};usedPhotos().forEach(id=>{if(photoCache[id])photos[id]=photoCache[id]});
-  const blob=new Blob([JSON.stringify({version:15,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,as:aset,photos},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:16,plans,activePlan,bank,cal,bw,wk,di,marks,low,entries,ses,dl,as:aset,gdata:(({nat,pas})=>({nat,pas}))(gdGet()),photos},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='traeningslog-'+todayIso+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
@@ -1244,6 +1330,8 @@ $('imp').addEventListener('change',async()=>{
     if(!Array.isArray(data)&&Array.isArray(data.ses)){const ms=new Map(ses.map(x=>[x.id,x]));data.ses.filter(x=>x&&x.id&&x.date&&+x.start>0).forEach(x=>ms.set(x.id,x));ses=[...ms.values()];saveS()}
     if(!Array.isArray(data)&&data.dl&&typeof data.dl==='object'){Object.assign(dl.w,obj(data.dl.w));Object.assign(dl.d,obj(data.dl.d));if(data.dl.pre&&typeof data.dl.pre==='object'){dl.pre=Object.assign(obj(dl.pre),data.dl.pre)}if(!dl.last&&data.dl.last)dl.last=dlClean(data.dl.last);Object.assign(dl.vw,obj(data.dl.vw));Object.assign(dl.vd,obj(data.dl.vd));if(dl.vlast==null&&data.dl.vlast!=null)dl.vlast=vClean(data.dl.vlast);saveDL()}
     if(!Array.isArray(data)&&data.as&&typeof data.as==='object'&&!Array.isArray(data.as)){Object.assign(aset,data.as);saveAS()}
+    /* fra 15.20.0: Garmin-tal (aldrig nøglen); en dag, der er færdig på telefonen, ændres ikke, og en ufærdig dag erstattes kun af en færdig */
+    if(!Array.isArray(data)&&data.gdata&&typeof data.gdata==='object'){const gd=gdGet();['nat','pas'].forEach(k=>Object.entries(obj(data.gdata[k])).forEach(([d,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&v&&typeof v==='object'&&!gFinal(gd[k][d])&&(gFinal(v)||!gd[k][d]))gd[k][d]=v}));save(KGD,gd)}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
     $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
   }catch(e){$('status').textContent='Filen kunne ikke læses som backup.';render()}
@@ -1251,7 +1339,7 @@ $('imp').addEventListener('change',async()=>{
 });
 
 /* fra 15.13.2: appen henter data fra telefonen igen, når den kommer frem på skærmen, eller når data er ændret et andet sted, så en gammel kopi i hukommelsen hverken vises eller gemmes oven i nyere data */
-const RKEYS=[KE,KPL,KS,KDL,KAS,KA,KPA],rawGet=k=>{try{return localStorage.getItem(k)}catch(e){return RAW[k]??null}};
+const RKEYS=[KE,KPL,KS,KDL,KAS,KA,KPA,KGD],rawGet=k=>{try{return localStorage.getItem(k)}catch(e){return RAW[k]??null}};
 RKEYS.forEach(k=>{if(RAW[k]===undefined)RAW[k]=rawGet(k)});
 let reloadPend=false,importing=false;
 function reloadData(noRender){if(drag||press||importing){reloadPend=true;return}reloadPend=false;if(!RKEYS.some(k=>rawGet(k)!==(RAW[k]??null)))return;RKEYS.forEach(k=>RAW[k]=rawGet(k));
@@ -1264,12 +1352,12 @@ function reloadData(noRender){if(drag||press||importing){reloadPend=true;return}
   dl=load(KDL,null);if(!dl||typeof dl!=='object')dl={};dl.w=obj(dl.w);dl.d=obj(dl.d);dl.vw=obj(dl.vw);dl.vd=obj(dl.vd);
   aset=load(KAS,null);if(!aset||typeof aset!=='object'||Array.isArray(aset))aset={};
   active=load(KA,null);pActive=load(KPA,null);if(!noRender)render()}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadData()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){reloadData();gSync()}});
 window.addEventListener('storage',ev=>{if(!ev.key||RKEYS.includes(ev.key))reloadData()});
 window.addEventListener('pageshow',ev=>{if(ev.persisted)reloadData()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-linkEntries();applyPlanFor(dateSel());restoreDraft();render();
+linkEntries();applyPlanFor(dateSel());restoreDraft();render();gSync();
 idb.all().then(m=>{Object.assign(photoCache,m);const u=usedPhotos();Object.keys(m).forEach(id=>{if(!u.has(id)){delete photoCache[id];idb.del(id).catch(()=>{})}});if(Object.keys(photoCache).length)render()}).catch(()=>{photoOK=false});
 }
 </script>
