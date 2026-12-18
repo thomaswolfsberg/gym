@@ -375,7 +375,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.23.0',APP_DATE='18. dec. 2026';
+const APP_VERSION='15.24.0',APP_DATE='18. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -493,7 +493,7 @@ function renderTrain(){
       ${(()=>{const s=done||base;if(!s)return'';const rv=done?done.rir:isTest(d)?0:it.rir;const t=[pzCard(s,((done||shown).sets||[]).length),s.uni&&s.order?`<span style="white-space:nowrap">${ORD[s.order]}</span>`:'',rv!=null?`<span style="white-space:nowrap">${rirTxt(rv)}</span>`:'',s.note?`Note: ${esc(s.note)}`:''].filter(Boolean);return t.length?`<span class="meta">${t.join(' · ')}</span>`:''})()}<span class="meta" style="font-size:13px">${last?`Sidst lavet ${shortDate(last.date)}`:'Ikke lavet før'}</span>${an.st==='warn'?`<span class="flag">● ${esc(an.short)}</span>`:''}</button>
       <div class="ctools"><span class="grip" data-grip="${it.id}" role="button" aria-label="Træk for at flytte"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 1h18M1 7h18M1 13h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></div></div>
       ${(it.photos||[]).some(id=>photoCache[id])?`<div style="padding:0 14px 12px 50px">${thumbs(it.photos)}</div>`:''}
-      ${open===it.id?`<div class="ed">${editor('train')}${noteField('dnote','Note til i dag','Tilføj note')}<div class="row"><button class="primary" type="button" data-done="${it.id}">${done?'Gem ændring':'Udført'}</button>${done?`<button class="ghost" type="button" data-undo="${done.id}">Fortryd</button>`:''}</div></div>`:''}</li>`;
+      ${open===it.id?`<div class="ed"><button class="ghost" type="button" data-trdev="${esc(exKey(it))}" style="justify-self:start">Se udvikling</button>${editor('train')}${noteField('dnote','Note til i dag','Tilføj note')}<div class="row"><button class="primary" type="button" data-done="${it.id}">${done?'Gem ændring':'Udført'}</button>${done?`<button class="ghost" type="button" data-undo="${done.id}">Fortryd</button>`:''}</div></div>`:''}</li>`;
   }).join('');
   const other=today.filter(e=>!prog||!prog.items.some(it=>isEx(e,it)));
   let form='';
@@ -872,7 +872,7 @@ function renderHist(){
   if(devOpen&&!itemByKey(devOpen)&&!entries.some(e=>entKey(e)===devOpen))devOpen=null;
   const f=devOpen;$('analysis').hidden=!!f;$('devEx').hidden=!f;if(!f){renderAnalysis();return}
   const fi=itemByKey(f)||(f.startsWith('n:')?findByName(keyName(f)):null),fa=fi&&analyze(fi),list=entries.filter(e=>entKey(e)===f).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.ts-b.ts);
-  $('devBack').textContent='‹ '+(devFrom==='cal'?'Kalender':devView==='grp'?'Grupper':'Øvelser');$('devName').textContent=keyName(f);
+  $('devBack').textContent='‹ '+(devFrom==='cal'?'Kalender':devFrom==='train'?'Træn':devView==='grp'?'Grupper':'Øvelser');$('devName').textContent=keyName(f);
   $('devSt').className=fa&&fa.st==='warn'?'flag':'meta';$('devSt').textContent=fa&&list.length?devStat(fa):'';
   $('chartBox').hidden=!list.length;$('adetBox').hidden=!fa;
   if(!metricUser)metric=fa&&fa.mk?CHARTKEY[fa.mk]:null;
@@ -889,7 +889,10 @@ let subH=false,subSkip=false;
 const subOpen=()=>(tab==='set'&&!!setOpen)||(tab==='dev'&&!!devOpen);
 const subPush=()=>{try{if(!(history.state&&history.state.sub)){history.scrollRestoration='manual';history.pushState({sub:1},'')}}catch(e){}};
 function subSync(){const o=subOpen();if(o&&!subH){subH=true;if(!subSkip)subPush()}else if(!o&&subH){subH=false;if(!subSkip&&history.state&&history.state.sub){subSkip=true;history.back()}}}
-function subClose(){if(tab==='set'){setOpen=null;render();window.scrollTo({top:0})}else if(tab==='dev'){if(devFrom==='cal')tab='cal';devOpen=null;render();window.scrollTo({top:devY})}}
+/* fra 15.24.0: lige efter tilbage til Træn (0,4 sek.) ignoreres tryk, så et dobbelttryk på pilen ikke ændrer et tal i den åbne øvelse */
+let trBack=0;
+document.addEventListener('click',ev=>{const t=Date.now()-trBack;if(t>=0&&t<400){ev.stopPropagation();ev.preventDefault()}},true);
+function subClose(){if(tab==='set'){setOpen=null;render();window.scrollTo({top:0})}else if(tab==='dev'){if(devFrom!=='dev')tab=devFrom;if(devFrom==='train')trBack=Date.now();devOpen=null;render();window.scrollTo({top:devY})}}
 window.addEventListener('popstate',()=>{if(subSkip){subSkip=false;if(subH)subPush();return}if(!subH)return;
   /* et felt, der er ved at blive rettet, gemmes først; en åben bekræftelse lukkes uden at gøre noget */
   const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();if(!$('dlg').hidden)closeDlg();subH=false;subClose()});
@@ -1305,6 +1308,8 @@ document.addEventListener('click',ev=>{
   if(d.agv){agView=d.agv;agOpen=null;render();return}
   if(d.agrp!==undefined){agOpen=agOpen===d.agrp?null:d.agrp;render();return}
   if(d.unit&&draft){draft.unit=d.unit;persistDraft();render();return}
+  /* fra 15.24.0: fra den åbne øvelse under Træn til dens side under Udvikling; den åbne øvelse og tallene bliver stående til tilbage */
+  if(d.trdev!==undefined){devOpen=d.trdev;devFrom='train';devY=window.scrollY;metricUser=false;tab='dev';render();window.scrollTo({top:0});return}
   if(d.hex!==undefined){devOpen=d.hex;devFrom='cal';devY=window.scrollY;metricUser=false;tab='dev';calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
   /* Garmin (fra 15.17.0) */
   if(d.gon!==undefined){const g=gGet();g.on=true;save(KG,g);gMsg='';render();gSync();return}
