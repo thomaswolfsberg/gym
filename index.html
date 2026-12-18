@@ -14,12 +14,20 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f2f2f4,#101010);--card:light-dark(#ffffff,#252525);--ink:light-dark(#17181a,#f1f1f1);--mut:light-dark(#5f626a,#a6a6aa);--line:light-dark(#e2e2e6,#3a3a3a);--field:light-dark(#dedee4,#3a3a3a);--bar:light-dark(#ffffff,#000000);--acc:#d7261e;--accT:light-dark(#c8201a,#ff5b50);--ok:light-dark(#1d7a46,#3fb874);--okF:light-dark(#1d7a46,#23804c);--accInk:#fff;--barH:58px}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-bottom:calc(var(--barH) + 12px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:calc(var(--barH) + var(--msgH,0px) + 12px + env(safe-area-inset-bottom))}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:640px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px) calc(var(--barH) + 24px + env(safe-area-inset-bottom))}
+.wrap{max-width:640px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px) calc(var(--barH) + var(--msgH,0px) + 24px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
 h1{font-weight:600;font-size:21px;line-height:1.15;margin:0}
-.date{color:var(--mut);font-size:13px;text-align:right}
+.date{position:relative;color:var(--mut);font-size:13px;text-align:right}
+.date input{position:absolute;z-index:1;top:-13px;bottom:-13px;left:-8px;right:-8px;width:calc(100% + 16px);height:calc(100% + 26px);min-height:0;padding:0;opacity:0;cursor:pointer}
+.date .pick::after{content:" ▾"}
+.date .off{color:var(--accT);font-weight:600;font-size:14px}
+.date input:focus-visible~span{outline:2px solid var(--accT);outline-offset:4px;border-radius:3px}
+.tbar{display:flex;gap:8px;align-items:stretch;margin-bottom:14px}
+.tbar select{flex:1 1 0;font-weight:600;font-size:15px;text-overflow:ellipsis}
+.tbar .primary,.tbar .ghost{flex:0 0 auto;min-height:44px}
+#sesBox:empty{display:none}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bar);border-top:1px solid var(--line);padding:0 max(4px,calc((100% - 640px)/2)) env(safe-area-inset-bottom)}
 nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:var(--barH);padding:0 2px;border:0;background:none;color:var(--mut);font:500 12px/1.2 Archivo,sans-serif;cursor:pointer}
 nav button svg{display:block;width:24px;height:24px}
@@ -92,7 +100,13 @@ textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .empty{color:var(--mut);padding:14px 0}
 .day{margin-top:16px}.day h3{font-size:13px;margin:0 0 4px;color:var(--mut);font-weight:500}
 .day ul{background:var(--card);border-radius:8px;padding:0 14px}.day .e{border-bottom:0}
-.status{font-size:13px;color:var(--mut);margin-top:24px}
+#status{position:fixed;z-index:6;left:0;right:0;bottom:calc(var(--barH) + 8px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;padding:0 max(4vw,14px);display:grid;gap:6px;pointer-events:none}
+.msg{display:flex;align-items:center;gap:8px;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:500;background:var(--ink);color:var(--bg);box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:auto}
+.msg span{flex:1}
+.msg.err{background:var(--acc);color:#fff;padding:4px 4px 4px 14px}
+.msg button{flex:0 0 44px;height:44px;border:0;background:none;color:inherit;font:500 17px Archivo,sans-serif;cursor:pointer}
+.msg button::before{content:"✕"}
+.msg button:focus-visible{outline-color:#fff;outline-offset:-4px}
 .small{display:flex;gap:10px;align-items:center;margin-bottom:12px}.small label{margin:0;white-space:nowrap}.small input{min-height:38px;max-width:200px}
 .planbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .pname{font-size:17px;font-weight:600;line-height:1.2}
@@ -176,9 +190,14 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .lowb[aria-pressed=true]{background:var(--acc);color:#fff}
 .ctip{position:absolute;transform:translate(-50%,calc(-100% - 10px));background:var(--ink);color:var(--bg);font:500 13px Archivo,sans-serif;padding:4px 8px;border-radius:5px;white-space:nowrap;pointer-events:none}
 .ctip.below{transform:translate(-50%,12px)}
-.sesbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
-.sesbar b{font-weight:600}
-.sesbar .primary{flex:0 0 auto;min-height:42px}
+.sesbar{display:flex;align-items:center;gap:10px;height:100%}
+.sesbar span{font-size:12px;line-height:1.3;color:var(--mut);white-space:nowrap}
+.sesbar b{display:block;font-size:15px;font-weight:600;color:var(--ink)}
+.slist{background:var(--card);border-radius:8px;padding:0 14px}
+.slist button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:62px;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.slist button:last-child{border-bottom:0}
+.slist b{display:block}
+.slist i{font-style:normal;font-size:22px;line-height:1;color:var(--mut)}
 .sesrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;fill:none;opacity:.55}
 .agrp{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 0;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
@@ -188,15 +207,13 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 </head>
 <body>
 <div class="wrap">
-  <header><h1>Træningslog</h1><span class="date" id="today"></span></header>
+  <header><h1>Træningslog</h1><div class="date"><input id="date" type="date" aria-label="Dato"><span id="today"></span></div></header>
 
   <section id="v-train">
     <div id="banner"></div>
-    <div id="sesBox"></div>
+    <div class="tbar"><select id="daySel" aria-label="Træningsdag"></select><div id="sesBox"></div></div>
     <div id="dlBox"></div>
     <div id="patBox"></div>
-    <div class="chips" id="chips"></div>
-    <div class="small"><label for="date">Dato</label><input id="date" type="date"></div>
     <ul id="trainList"></ul>
     <div id="extra"></div>
   </section>
@@ -225,26 +242,37 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
   </section>
 
   <section id="v-set" hidden>
-    <h2 style="margin-top:4px">Garmin</h2>
-    <div class="sbox" id="garminBox"></div>
-    <h2>Personlige indstillinger</h2>
-    <h3 style="margin:0 0 6px">Kropsvægt</h3>
-    <div class="sbox" id="bwBox"></div>
-    <h2>Deload</h2>
-    <div class="sbox" id="dlSetBox"></div>
-    <h2>Indstillinger for analysen</h2>
-    <div class="sbox" id="asBox"></div>
-    <h2>Backup</h2>
-    <p class="meta">Dine data ligger kun på denne telefon. Gem en backup en gang imellem, og især før du skifter telefon.</p>
-    <div class="row">
-      <button class="ghost" type="button" id="exp">Gem backup</button>
-      <button class="ghost" type="button" id="impBtn">Hent backup</button>
-      <input type="file" id="imp" accept=".json,application/json" hidden>
+    <div id="setList"></div>
+    <button class="ghost back" type="button" id="setBack" data-setback hidden>‹ Indstillinger</button>
+    <div data-sp="bw" hidden>
+      <h2 style="margin-top:4px">Kropsvægt</h2>
+      <div class="sbox" id="bwBox"></div>
+    </div>
+    <div data-sp="dl" hidden>
+      <h2 style="margin-top:4px">Deload</h2>
+      <div class="sbox" id="dlSetBox"></div>
+    </div>
+    <div data-sp="as" hidden>
+      <h2 style="margin-top:4px">Analyse</h2>
+      <div class="sbox" id="asBox"></div>
+    </div>
+    <div data-sp="garmin" hidden>
+      <h2 style="margin-top:4px">Garmin</h2>
+      <div class="sbox" id="garminBox"></div>
+    </div>
+    <div data-sp="backup" hidden>
+      <h2 style="margin-top:4px">Backup</h2>
+      <p class="meta">Dine data ligger kun på denne telefon. Gem en backup en gang imellem, og især før du skifter telefon.</p>
+      <div class="row">
+        <button class="ghost" type="button" id="exp">Gem backup</button>
+        <button class="ghost" type="button" id="impBtn">Hent backup</button>
+        <input type="file" id="imp" accept=".json,application/json" hidden>
+      </div>
     </div>
   </section>
 
 
-  <p class="status" id="status"></p>
+  <div id="status" role="status"></div>
   <p class="ver" id="ver"></p>
   <nav>
     <button type="button" data-tab="train" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 12h7M7 6.5v11M17 6.5v11M3.5 9v6M20.5 9v6"/></svg>Træn</button>
@@ -289,7 +317,20 @@ const KE='traeningslog-v1',KP='traeningslog-programmer-v1',KA='traeningslog-akti
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 /* fra 15.13.2: RAW = det, appen sidst har læst eller gemt for hver nøgle (bruges til at se, om data er ændret et andet sted) */
 const RAW={};
-const save=(k,v)=>{try{const j=JSON.stringify(v);localStorage.setItem(k,j);RAW[k]=j}catch(e){$('status').textContent='Kunne ikke gemme – telefonens lager er måske fyldt.'}};
+/* beskeder over bjælken (fra 15.22.0). kind: 0 = almindelig (forsvinder selv), 1 = fejl (bliver, til den lukkes), 2 = i gang (bliver, til den afløses).
+   Fejl ligger for sig, så en almindelig besked ikke kan overskrive dem. tag: en ny besked om det samme afløser den gamle fejl.
+   Mislykkes en gemning, vises en almindelig besked fra samme handling ikke (den ville sige, at noget blev gemt). */
+let msgErr=[],msgNow='',msgT=null,saveBad=false;
+const msgDraw=()=>{$('status').innerHTML=msgErr.map((m,i)=>`<div class="msg err"><span>${esc(m.t)}</span><button type="button" data-msgx="${i}" aria-label="Luk beskeden"></button></div>`).join('')+(msgNow?`<div class="msg"><span>${esc(msgNow)}</span></div>`:'');
+  /* så længe der står fejl, er der plads til dem under indholdet, så de ikke dækker de nederste knapper */
+  document.documentElement.style.setProperty('--msgH',msgErr.length?$('status').offsetHeight+'px':'0px')};
+/* tryk på en almindelig besked lukker den (og rammer ikke det, der ligger bag den) */
+$('status').addEventListener('click',ev=>{if(ev.target.closest('.msg:not(.err)')){clearTimeout(msgT);msgNow='';msgDraw()}});
+function say(t,kind,tag){if(tag)msgErr=msgErr.filter(m=>m.tag!==tag);
+  if(kind===1){msgErr.push({t,tag});if(tag&&tag!=='save'){clearTimeout(msgT);msgNow=''}}
+  else{clearTimeout(msgT);msgNow=saveBad?'':t;if(msgNow&&kind!==2)msgT=setTimeout(()=>{msgNow='';msgDraw()},Math.max(5000,t.length*80))}
+  msgDraw()}
+const save=(k,v)=>{try{const j=JSON.stringify(v);localStorage.setItem(k,j);RAW[k]=j}catch(e){if(!saveBad){saveBad=true;setTimeout(()=>{saveBad=false},0)}say('Kunne ikke gemme – telefonens lager er måske fyldt.',1,'save')}};
 let entries=load(KE,[]),active=load(KA,null),pActive=load(KPA,null);
 /* træningspas med start og slut: {id,date,start,end?} (klokkeslæt i ms); et pas uden end er i gang */
 const KS='traeningslog-pas-v1';let ses=load(KS,[]);if(!Array.isArray(ses))ses=[];const saveS=()=>save(KS,ses);
@@ -329,13 +370,17 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.21.0',APP_DATE='18. dec. 2026';
+const APP_VERSION='15.22.0',APP_DATE='18. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
-$('today').textContent=new Date().toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'});
 $('date').value=todayIso;
 const dateSel=()=>$('date').value||todayIso;
+/* fra 15.22.0: datoen øverst til højre er datovælgeren under Træn (rød, når den ikke er dags dato); på de andre faner viser den dags dato */
+function renderTop(){const t=tab==='train',d=t?dateSel():todayIso,off=d!==todayIso,e=$('today');$('date').hidden=!t;e.className=t?'pick'+(off?' off':''):'';
+  e.textContent=new Date(d+'T12:00').toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long',...(d.slice(0,4)!==todayIso.slice(0,4)?{year:'numeric'}:{})})}
+/* med mus åbner et klik på feltet ikke selv kalenderen */
+$('date').addEventListener('click',ev=>{if(ev.pointerType==='mouse')try{$('date').showPicker()}catch(e){}});
 
 /* ---------- kladde under Træn ---------- */
 const dlSig=date=>isDeload(date)?JSON.stringify(dlPct(date)):isMaint(date)?'v'+vPct(date):'';
@@ -424,13 +469,13 @@ function renderTrain(){
   const bc=planBanner&&planBanner.date===dateSel()&&cal.find(x=>x.id===planBanner.id),bf=bc&&findDay(bc.planId,bc.dayId);
   $('banner').innerHTML=bf?`<div class="editbar"><div>${dateSel()===todayIso?'I dag':'Den '+shortDate(dateSel())} er der planlagt <b>${esc(bf.d.name)}</b> fra <b>${esc(bf.pl.name)}</b>, som ikke er dit aktive program.</div><div class="row"><button class="primary" type="button" data-banact>Aktivér ${esc(bf.pl.name)}</button><button class="ghost" type="button" data-banno>Ikke nu</button></div></div>`:'';
   const rs=runSes();
-  $('sesBox').innerHTML=rs?`<div class="sesbar"><b>Startet ${rs.date===todayIso?'':shortDate(rs.date)+' '}${clock(rs.start)}</b><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<div class="sesbar"><button class="ghost" type="button" data-sesstart>Start pas</button></div>`:'';
+  $('sesBox').innerHTML=rs?`<div class="sesbar"><span>Startet${rs.date===todayIso?'':' '+shortDate(rs.date)}<b>${clock(rs.start)}</b></span><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<button class="ghost" type="button" data-sesstart>Start pas</button>`:'';
   const dlDay=isDeload(dateSel()),dlp=dlDay?dlPct(dateSel()):null;
   const vDay=isMaint(dateSel()),vp=vDay?vPct(dateSel()):0;
   $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:vDay?`<div class="editbar"><div><b>Vedligehold:</b> sæt −${vp} %</div></div>`:'';
   {const pt=lowPattern();$('patBox').innerHTML=(pt.on?`<div class="editbar"><div><b>Flere pas under forventning</b> – mulig utilstrækkelig restitution (${pt.txt}).</div></div>`:'')+(gOn()&&gdGet().bad?`<div class="editbar"><div>Garmin-nøglen blev afvist – lav en ny i Garmin Connect</div></div>`:'')}
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
-  $('chips').innerHTML=programs.map(p=>`<button type="button" data-prog="${p.id}" aria-pressed="${p.id===active}">${esc(p.name)}</button>`).join('');
+  {const s=$('daySel'),h=programs.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if(s._h!==h){s._h=h;s.innerHTML=h}s.value=active;s.hidden=!programs.length}/* listen skrives kun om, når dagene er ændret, så en åben menu ikke forstyrres */
   const d=dateSel(),prog=programs.find(p=>p.id===active);
   const today=entries.filter(e=>e.date===d);
   if(!prog){$('trainList').innerHTML='<li class="empty">Du har ingen dage i dit program endnu. Opret dem under <b>Program</b>.</li>'}
@@ -945,6 +990,7 @@ function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
   if(tab==='train')renderTrain();if(tab==='prog')renderProg();if(tab==='cal')renderCal();if(tab==='dev')renderHist();
   if(tab==='set')renderSet();
+  renderTop();
 }
 
 /* ---------- Indstillinger: Garmin (fra 15.17.0) ----------
@@ -953,7 +999,14 @@ function render(){
 const KG='traeningslog-garmin-v1',GARMIN_URL='https://gym-garmin.vercel.app/api/garmin';
 const gGet=()=>{const g=load(KG,null);return g&&typeof g==='object'&&!Array.isArray(g)?g:{}};
 let gBusy=false,gMsg='',gDate=todayIso;
+/* fra 15.22.0: en liste med fem punkter; setOpen = det åbne punkt (null = listen) */
+let setOpen=null;
+function setRows(){const l=[...bw].sort((a,b)=>a.date<b.date?1:-1)[0],g=gGet(),gd=gdGet(),w=AS().weeks;
+  return[['bw','Kropsvægt',l?`${fmtKg(l.kg)} kg · ${shortDate(l.date)}`:'Ikke registreret'],['dl','Deload','Forslag til procenter'],['as','Analyse',`Periode: ${w} ${w===1?'uge':'uger'}`],
+    ['garmin','Garmin',!g.on?'Slået fra':!g.key?'Slået til · mangler nøgle':gd.bad?'Nøglen blev afvist':'Slået til'+(gd.ok?` · senest hentet ${shortDate(iso(new Date(gd.ok)))}`:'')],['backup','Backup','Gem eller hent']]}
 function renderSet(){const g=gGet(),has=typeof g.key==='string'&&g.key!=='',S=AS();
+  $('setList').hidden=!!setOpen;$('setBack').hidden=!setOpen;document.querySelectorAll('[data-sp]').forEach(x=>x.hidden=x.dataset.sp!==setOpen);
+  $('setList').innerHTML=`<h2 style="margin-top:4px">Indstillinger</h2><div class="slist">${setRows().map(([k,n,t])=>`<button type="button" data-setopen="${k}"><span><b>${n}</b><span class="meta">${esc(t)}</span></span><i aria-hidden="true">›</i></button>`).join('')}</div>`;
   /* fra 15.18.0: kropsvægt, deload-forslagene, indstillingerne for analysen og backup ligger under Indstillinger */
   renderBW();$('dlSetBox').innerHTML=dlPreEditor();
   $('asBox').innerHTML=`<div class="bwrow">${[['weeks','Periode (uger)',S.weeks],['mrae','Mindste relevante ændring (%)',S.mrae],['pause','Grænse for pause (dage)',S.pause],['drec','Genopbygning efter deload og pause (pas)',S.drec],['vrec','Genopbygning efter vedligehold (pas)',S.vrec]].map(([k,l,v])=>`<div><label for="as-${k}">${l}</label><input id="as-${k}" inputmode="decimal" data-aset="${k}" value="${String(v).replace('.',',')}"></div>`).join('')}</div>`;
@@ -1137,7 +1190,7 @@ document.addEventListener('click',ev=>{
   if(d.photo){viewSet=(d.set||d.photo).split(',').filter(id=>photoCache[id]);viewIdx=Math.max(0,viewSet.indexOf(d.photo));showPhoto();return}
   if(d.vnav){viewIdx=(viewIdx+(+d.vnav)+viewSet.length)%viewSet.length;showPhoto();return}
   if(d.vclose!==undefined){$('viewer').hidden=true;return}
-  if(d.addphoto!==undefined&&draft){if(!photoOK){$('status').textContent='Fotos kan ikke gemmes på denne telefon.';return}$('photoIn').click();return}
+  if(d.addphoto!==undefined&&draft){if(!photoOK){say('Fotos kan ikke gemmes på denne telefon.',1,'foto');return}$('photoIn').click();return}
   if(d.rmphoto&&draft){const id=d.rmphoto;askConfirm('Er du sikker på, at du vil slette fotoet?',()=>{draft.photos=(draft.photos||[]).filter(x=>x!==id);persistDraft();render()});return}
   /* Kalender */
   if(d.calnav){const[y,m]=calMonth.split('-').map(Number),x=new Date(y,m-1+(+d.calnav),1);calMonth=x.getFullYear()+'-'+pad(x.getMonth()+1);calWk=null;markForm=false;render();return}
@@ -1153,21 +1206,21 @@ document.addEventListener('click',ev=>{
     if(f.int!=='keep'){ds.forEach(x=>{if(f.int==='follow')delete di[x];else di[x]=f.int;if(f.int==='deload')dl.d[x]={...p};if(f.int==='maint')dl.vd[x]=vClean(f.v)});if(f.int==='deload'){dl.last={...p};saveDL()}if(f.int==='maint'){dl.vlast=vClean(f.v);saveDL()}msg.push(`Hensigt sat for ${ds.length} ${ds.length===1?'dag':'dage'} (${shortDate(ds[0])} – ${shortDate(ds[ds.length-1])}).`)}
     if(rds.length){const n=rpl.days.length,si=Math.max(0,rpl.days.findIndex(x=>x.id===f.rd)),rot=uid(),now=Date.now();for(let i=cal.length-1;i>=0;i--)if(rds.includes(cal[i].date))cal.splice(i,1);
       rds.forEach((x,i)=>cal.push({id:uid(),date:x,planId:rpl.id,dayId:rpl.days[(si+i)%n].id,ts:now,rot}));if(rds.includes(dateSel()))applyPlanFor(dateSel());msg.push(`${rpl.name} lagt ind som rotation på ${rds.length} ${rds.length===1?'dag':'dage'} (${shortDate(rds[0])} – ${shortDate(rds[rds.length-1])}).`)}
-    saveP();$('status').textContent=msg.join(' ');perForm=null;render();return}
+    saveP();say(msg.join(' '));perForm=null;render();return}
   if(d.calrest){const c=cal.find(x=>x.id===d.calrest);if(!c||!c.rot)return;const mv=cal.filter(x=>x.rot===c.rot&&x.date>=c.date),ds0=mv.map(x=>x.date);
     /* fra 15.16.1: hensigten (også ugens) rykker med fra hviledagen til (den nye) sidste træningsdag i rotationen – hver dag får den hensigt, dagen før havde, som egen hensigt; deload- og vedligeholdsprocenter følger med; hviledagen får 💤 Fridag */
     const last=ds0.reduce((a,x)=>x>a?x:a,c.date),nw=[];for(let x=c.date;x<=addDays(last,1);x=addDays(x,1)){const y=addDays(x,-1),v=intentOn(y);nw.push([x,v,v==='deload'?dlPct(y):null,v==='maint'?vPct(y):null])}
     nw.forEach(([x,v,p,q])=>{di[x]=v||'none';if(p)dl.d[x]={...p};if(q!=null)dl.vd[x]=q});if(nw.some(a=>a[2]||a[3]!=null))saveDL();addMark(c.date,'rest');
-    mv.forEach(x=>{x.date=addDays(x.date,1)});saveP();if(ds0.includes(dateSel())||mv.some(x=>x.date===dateSel()))applyPlanFor(dateSel());$('status').textContent=`Hviledag indsat den ${shortDate(c.date)} – ${mv.length} ${mv.length===1?'træningsdag er':'træningsdage er'} rykket én dag frem.`;render();return}
+    mv.forEach(x=>{x.date=addDays(x.date,1)});saveP();if(ds0.includes(dateSel())||mv.some(x=>x.date===dateSel()))applyPlanFor(dateSel());say(`Hviledag indsat den ${shortDate(addDays(c.date,-1))} – ${mv.length} ${mv.length===1?'træningsdag er':'træningsdage er'} rykket én dag frem.`);render();return}
   if(d.cald){calSel=d.cald;perForm=null;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
   /* hensigt og markeringer */
   if(d.calwk){perForm=null;calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
   if(d.wkclose!==undefined){calWk=null;markForm=false;render();return}
   if(d.wint!==undefined&&calWk){if(INT[d.wint])wk[calWk]=d.wint;else delete wk[calWk];if(d.wint==='deload'&&!dl.w[calWk]){dl.w[calWk]=dlClean(dl.last||DL0);saveDL()}if(d.wint==='maint'&&dl.vw[calWk]==null){dl.vw[calWk]=vGet('w:'+calWk);saveDL()}saveP();render();return}
   if(d.dint!==undefined){const v=d.dint,w=INT[wk[monday(calSel)]]?wk[monday(calSel)]:null;if(v===''||v===(w||'none'))delete di[calSel];else di[calSel]=v;if(di[calSel]==='deload'&&!dl.d[calSel]){dl.d[calSel]=dlClean(dl.last||DL0);saveDL()}if(di[calSel]==='maint'&&dl.vd[calSel]==null){dl.vd[calSel]=vGet('d:'+calSel);saveDL()}saveP();render();return}
-  if(d.madd){if(d.madd==='inj'){markForm=true;render();const r=$('injreg');if(r)r.focus();return}const ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,d.madd))n++});saveP();if(!n)$('status').textContent=`${MARK[d.madd][0]} er allerede markeret.`;render();return}
+  if(d.madd){if(d.madd==='inj'){markForm=true;render();const r=$('injreg');if(r)r.focus();return}const ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,d.madd))n++});saveP();if(!n)say(`${MARK[d.madd][0]} er allerede markeret.`);render();return}
   if(d.injcancel!==undefined){markForm=false;render();return}
-  if(d.injsave!==undefined){const r=$('injreg').value,nt=$('injnote').value.trim(),ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,'inj',r,nt))n++});saveP();markForm=false;if(!n)$('status').textContent=`Skadet (${r}) er allerede markeret.`;render();return}
+  if(d.injsave!==undefined){const r=$('injreg').value,nt=$('injnote').value.trim(),ds=calWk?Array.from({length:7},(_,i)=>addDays(calWk,i)):[calSel];let n=0;ds.forEach(x=>{if(addMark(x,'inj',r,nt))n++});saveP();markForm=false;if(!n)say(`Skadet (${r}) er allerede markeret.`);render();return}
   if(d.mdel){const m=marks.find(x=>x.id===d.mdel);if(!m)return;askConfirm(`Er du sikker på, at du vil fjerne markeringen "${MARK[m.type][0]}${m.region?' – '+m.region:''}" den ${shortDate(m.date)}?`,()=>{marks.splice(marks.indexOf(m),1);saveP();render()});return}
   if(d.mgrp&&calWk){const[type,region]=d.mgrp.split('|'),sun=addDays(calWk,6),rm=marks.filter(m=>m.date>=calWk&&m.date<=sun&&m.type===type&&(m.region||'')===region);askConfirm(`Er du sikker på, at du vil fjerne "${MARK[type][0]}${region?' – '+region:''}" fra hele uge ${isoWeek(calWk)}?`,()=>{rm.forEach(m=>marks.splice(marks.indexOf(m),1));saveP();render()});return}
   if(d.low){const dt=d.low;if(low[dt]==null){low[dt]='';saveP();render();const t=document.querySelector(`[data-lownote="${dt}"]`);if(t)t.focus()}else if(low[dt].trim())askConfirm('Er du sikker på, at du vil fjerne markeringen og noten?',()=>{delete low[dt];saveP();render()});else{delete low[dt];saveP();render()}return}
@@ -1178,19 +1231,19 @@ document.addEventListener('click',ev=>{
   if(d.sescancel!==undefined){sesEdit=null;render();return}
   if(d.sesdel){const s=ses.find(x=>x.id===d.sesdel);if(!s)return;askConfirm(`Er du sikker på, at du vil slette passet ${clock(s.start)}${s.end?'–'+clock(s.end):''} den ${shortDate(s.date)}?`,()=>{ses.splice(ses.indexOf(s),1);saveS();sesEdit=null;render()});return}
   if(d.sessave){const nw=d.sessave.startsWith('new:'),s=nw?{id:uid(),date:d.sessave.slice(4)}:ses.find(x=>x.id===d.sessave),a=$('ses-a').value,z=$('ses-b').value;if(!s)return;if(!a){$('ses-a').focus();return}if(!z&&(nw||s.end)){$('ses-b').focus();return}
-    const t=(dt,v)=>new Date(dt+'T'+v).getTime(),st=t(s.date,a);let en=z?t(s.date,z):null;if(en!=null&&en===st){$('status').textContent='Sluttid skal være efter starttid.';return}
+    const t=(dt,v)=>new Date(dt+'T'+v).getTime(),st=t(s.date,a);let en=z?t(s.date,z):null;if(en!=null&&en===st){say('Sluttid skal være efter starttid.',1,'pas');return}
     /* sluttid før starttid = passet sluttede efter midnat (næste dag) */
     if(en!=null&&en<st)en=t(addDays(s.date,1),z);
     /* pas må ikke overlappe et andet pas (så tiden ikke tælles dobbelt); et pas i gang regnes til nu */
-    const now=Date.now(),hit=ses.find(o=>o.id!==s.id&&st<(o.end||now)&&(en??now)>o.start);if(hit){$('status').textContent=`Passet overlapper passet ${clock(hit.start)}–${hit.end?clock(hit.end):'nu'} den ${shortDate(hit.date)}`;return}
-    s.start=st;if(en!=null)s.end=en;if(nw)ses.push(s);saveS();sesEdit=null;$('status').textContent='';render();return}
+    const now=Date.now(),hit=ses.find(o=>o.id!==s.id&&st<(o.end||now)&&(en??now)>o.start);if(hit){say(`Passet overlapper passet ${clock(hit.start)}–${hit.end?clock(hit.end):'nu'} den ${shortDate(hit.date)}`,1,'pas');return}
+    s.start=st;if(en!=null)s.end=en;if(nw)ses.push(s);saveS();sesEdit=null;say('',0,'pas');render();return}
   if(d.calform!==undefined){calForm=true;calRep=false;calWeeks=6;render();return}
   if(d.calcancel!==undefined){calForm=false;render();return}
   if(d.calrep!==undefined){calDay=$('calday').value;calRep=!calRep;render();return}
   if(d.calw){calDay=$('calday').value;calWeeks=Math.max(1,Math.min(52,(Math.round(num($('calweeks').value))||calWeeks)+(+d.calw)));render();return}
   if(d.calsave!==undefined){const v=$('calday').value;if(!v)return;const[planId,dayId]=v.split('|'),n=calRep?Math.max(1,Math.min(52,Math.round(num($('calweeks').value))||1)):1,series=calRep&&n>1?uid():null;let added=0;
     for(let k=0;k<n;k++){const date=addDays(calSel,7*k);if(cal.some(c=>c.date===date&&c.planId===planId&&c.dayId===dayId))continue;cal.push({id:uid(),date,planId,dayId,ts:Date.now(),...(series?{series}:{})});added++}
-    saveP();calForm=false;calDay=v;if(calSel===todayIso)applyPlanFor(todayIso);const f=findDay(planId,dayId);$('status').textContent=`${f.d.name} er planlagt ${added===1?'den '+shortDate(calSel):added+' gange, hver uge fra '+shortDate(calSel)}`;render();return}
+    saveP();calForm=false;calDay=v;if(calSel===todayIso)applyPlanFor(todayIso);const f=findDay(planId,dayId);say(`${f.d.name} er planlagt ${added===1?'den '+shortDate(calSel):added+' gange, hver uge fra '+shortDate(calSel)}`);render();return}
   if(d.calmove){calMoveId=d.calmove;render();return}
   if(d.calmovecancel!==undefined){calMoveId=null;render();return}
   if(d.calmovesave){const c=cal.find(x=>x.id===d.calmovesave),v=$('calmovedate').value;if(c&&v){c.date=v;saveP();calSel=v;calMonth=v.slice(0,7);if(v===todayIso||dateSel()===v)applyPlanFor(dateSel())}calMoveId=null;render();return}
@@ -1198,7 +1251,7 @@ document.addEventListener('click',ev=>{
   if(d.calseries){const c=cal.find(x=>x.id===d.calseries),f=findDay(c.planId,c.dayId),rest=cal.filter(x=>x.series===c.series&&x.date>=c.date);askConfirm(`Er du sikker på, at du vil slette "${f?f.d.name:'træningen'}" den ${shortDate(c.date)} og alle senere datoer i serien (${rest.length} i alt)?`,()=>{rest.forEach(x=>cal.splice(cal.indexOf(x),1));saveP();render()});return}
   if(d.caltrain){const c=cal.find(x=>x.id===d.caltrain),f=findDay(c.planId,c.dayId);const go=()=>{active=c.dayId;save(KA,active);planBanner=null;$('date').value=todayIso;tab='train';open=draft=null;restoreDraft();render();window.scrollTo({top:0})};
     if(c.planId===activePlan)go();else askConfirm(`"${f.d.name}" hører til programmet "${f.pl.name}", som ikke er aktivt. Vil du aktivere "${f.pl.name}"?`,()=>{activatePlan(c.planId);go()});return}
-  if(d.banact!==undefined){const c=cal.find(x=>x.id===planBanner.id);activatePlan(c.planId);active=c.dayId;planBanner=null;$('status').textContent=`${curPlan().name} er nu dit aktive program.`;render();return}
+  if(d.banact!==undefined){const c=cal.find(x=>x.id===planBanner.id);activatePlan(c.planId);active=c.dayId;planBanner=null;say(`${curPlan().name} er nu dit aktive program.`);render();return}
   if(d.banno!==undefined){planBanner=null;render();return}
   /* stopur (fra 15.19.0) */
   if(d.sw!==undefined){if(sw.run){sw.acc+=Date.now()-sw.t0;sw.run=false;clearInterval(swTimer);swTimer=null}else{sw.t0=Date.now();sw.run=true;swTimer=setInterval(swTick,250)}b.textContent=sw.run?'Stop':'Start';swTick();return}
@@ -1211,9 +1264,9 @@ document.addEventListener('click',ev=>{
   if(d.order&&draft){draft.order=d.order;persistDraft();render();return}
   if(d.metric){metric=d.metric;metricUser=true;render();return}
   if(d.aex!==undefined){devSel=d.aex;metricUser=false;render();const cb=$('chartBox');if(cb)cb.scrollIntoView({block:'start'});return}
-  if(d.copyai!==undefined){const txt=aiSummary(),fb=()=>{const ta=$('aiText');ta.value=txt;ta.hidden=false;ta.focus();ta.select();$('status').textContent='Kunne ikke kopiere automatisk. Markér teksten i feltet og kopiér den.'};
-    try{navigator.clipboard.writeText(txt).then(()=>{$('status').textContent='Kopieret. Sæt teksten ind i en chat i dit Gym App-projekt i Claude.'},fb)}catch(e){fb()}return}
-  if(d.bwsave!==undefined){const kg=num($('bwkg').value),dt=$('bwdate').value||todayIso;if(!(kg>0)){$('bwkg').focus();return}const ex=bw.find(x=>x.date===dt);if(ex)ex.kg=kg;else bw.push({id:uid(),date:dt,kg});saveP();$('status').textContent=`Kropsvægt ${fmtKg(kg)} kg gemt for ${shortDate(dt)}.`;render();return}
+  if(d.copyai!==undefined){const txt=aiSummary(),fb=()=>{const ta=$('aiText');ta.value=txt;ta.hidden=false;ta.focus();ta.select();say('Kunne ikke kopiere automatisk. Markér teksten i feltet og kopiér den.',1,'kopi')};
+    try{navigator.clipboard.writeText(txt).then(()=>{say('Kopieret. Sæt teksten ind i en chat i dit Gym App-projekt i Claude.',0,'kopi')},fb)}catch(e){fb()}return}
+  if(d.bwsave!==undefined){const kg=num($('bwkg').value),dt=$('bwdate').value||todayIso;if(!(kg>0)){$('bwkg').focus();return}const ex=bw.find(x=>x.date===dt);if(ex)ex.kg=kg;else bw.push({id:uid(),date:dt,kg});saveP();say(`Kropsvægt ${fmtKg(kg)} kg gemt for ${shortDate(dt)}.`.replace('..','.'));render();return}
   if(d.bwdel){const x=bw.find(y=>y.id===d.bwdel);askConfirm(`Er du sikker på, at du vil slette kropsvægten ${fmtKg(x.kg)} kg fra ${shortDate(x.date)}?`,()=>{bw.splice(bw.indexOf(x),1);saveP();render()});return}
   if(d.reg&&draft){const r=d.reg,a=draft.regions=draft.regions||[];if(a.includes(r))a.splice(a.indexOf(r),1);else a.push(r);persistDraft();render();return}
   if(d.addgrp!==undefined&&draft){const v=($('f-grp').value||'').trim();if(!v){$('f-grp').focus();return}const ex=allGroups().find(g=>same(g,v))||v,a=draft.groups=draft.groups||[];if(!a.some(g=>same(g,ex)))a.push(ex);persistDraft();render();const f=$('f-grp');if(f)f.focus();return}
@@ -1231,8 +1284,10 @@ document.addEventListener('click',ev=>{
   if(d.gkeydel!==undefined){askConfirm('Er du sikker på, at du vil slette Garmin-nøglen fra telefonen?',()=>{const g=gGet();delete g.key;save(KG,g);gMsg='';render()});return}
   if(d.graw!==undefined){gRaw();return}
   if(d.gsync!==undefined){gSync(true);return}
-  if(d.tab){if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
-  if(d.prog){active=d.prog;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
+  if(d.msgx!==undefined){msgErr.splice(+d.msgx,1);msgDraw();return}
+  if(d.setopen){setOpen=d.setopen;render();window.scrollTo({top:0});return}
+  if(d.setback!==undefined){setOpen=null;render();window.scrollTo({top:0});return}
+  if(d.tab){setOpen=null;if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
   if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&isEx(e,it));
     const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const dlD0=isDeload(dt),vD=isMaint(dt),dlD=dlD0||vD||isTest(dt);if(dlD0){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(vD){const key=vKey(dt),o=key[0]==='d'?dl.vd:dl.vw,k=key.slice(2);if(o[k]==null){o[k]=vGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const rv=isTest(dt)?0:it.rir;if(rv!=null)v.rir=+rv;if(draft.plan)v.plan=clone(draft.plan);const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note;if(v.rir==null)delete ex.rir}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
@@ -1245,19 +1300,19 @@ document.addEventListener('click',ev=>{
     Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined,regions:(draft.regions||[]).length?clone(draft.regions):undefined,groups:(draft.groups||[]).length?clone(draft.groups):undefined,wl:(draft.wl||[]).length?clone(draft.wl):undefined,rir:draft.rir!=null&&draft.rir!==''?+draft.rir:undefined});['focus','goal','unit','bwShare','bwPreset','bwParts','regions','groups','wl','rir'].forEach(k=>{if(it[k]===undefined)delete it[k]});const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;
     if(m)bank.splice(bank.indexOf(m),1);
     prog.items.splice(doneIdx(prog)+1,0,it);saveP();
-    $('status').textContent=`${n} er lagt ind i ${prog.name}${m?' fra øvelsesbanken':''}.`;openTrain(it.id);render();return}
+    say(`${n} er lagt ind i ${prog.name}${m?' fra øvelsesbanken':''}.`);openTrain(it.id);render();return}
   if(d.saveextra!==undefined){const n=draft.name.trim();if(!n){$('x-name').focus();return}const dn=(draft.dnote||'').trim(),xi=findByName(n),rv=isTest(dateSel())?0:xi&&xi.rir;entries.push({id:uid(),name:n,...(xi?{ex:exKey(xi)}:{}),sets:clone(draft.sets),pause:draft.pause,date:dateSel(),ts:Date.now(),...(rv!=null?{rir:+rv}:{}),plan:null,...(dn?{note:dn}:{})});saveE();open=draft=null;clearDraft();render();return}
   if(d.delentry){const e=entries.find(x=>x.id===d.delentry);askConfirm(`Er du sikker på, at du vil slette "${exName(e)}" fra i dag?`,()=>{entries=entries.filter(x=>x.id!==d.delentry);saveE();render()});return}
   if(d.close!==undefined){if(tab==='train')clearDraft();if(tab==='prog')clearSel();open=editItem=draft=null;render();return}
   /* Program */
   if(d.planview!==undefined){planView=true;newPlanForm=false;editItem=draft=null;render();return}
   if(d.planback!==undefined){planView=false;render();return}
-  if(d.plact){activatePlan(d.plact);planView=false;$('status').textContent=`${curPlan().name} er nu dit aktive program.`;render();return}
+  if(d.plact){activatePlan(d.plact);planView=false;say(`${curPlan().name} er nu dit aktive program.`);render();return}
   if(d.plcopy){const i=plans.findIndex(p=>p.id===d.plcopy),c=clone(plans[i]);c.id=uid();c.name='Kopi af '+plans[i].name;c.days.forEach(x=>{x.id=uid();x.items.forEach(y=>{y.ex=exKey(y);y.id=uid()})});plans.splice(i+1,0,c);saveP();render();return}
   if(d.pldel){const pl=plans.find(p=>p.id===d.pldel);askConfirm(`Er du sikker på, at du vil slette programmet "${pl.name}"?`,()=>{plans=plans.filter(p=>p.id!==d.pldel);if(editPlan===d.pldel)editPlan=activePlan;saveP();render()});return}
   if(d.plnew!==undefined){newPlanForm=true;render();$('newplan').focus();return}
   if(d.plcancel!==undefined){newPlanForm=false;render();return}
-  if(d.plcreate!==undefined){const p={id:uid(),name:$('newplan').value.trim()||'Nyt program',days:[]};plans.push(p);saveP();newPlanForm=false;planView=false;editPlan=p.id;pActive=null;editItem=draft=null;$('status').textContent=`${p.name} er oprettet. Byg det her – det bliver først aktivt, når du trykker Aktivér.`;render();return}
+  if(d.plcreate!==undefined){const p={id:uid(),name:$('newplan').value.trim()||'Nyt program',days:[]};plans.push(p);saveP();newPlanForm=false;planView=false;editPlan=p.id;pActive=null;editItem=draft=null;say(`${p.name} er oprettet. Byg det her – det bliver først aktivt, når du trykker Aktivér.`);render();return}
   if(d.pledit){editPlan=d.pledit;planView=false;pActive=null;editItem=draft=null;render();return}
   if(d.edback!==undefined){editPlan=activePlan;pActive=null;editItem=draft=null;render();return}
   if(d.newprog!==undefined){const p={id:uid(),name:'Dag '+String.fromCharCode(65+ED().length%26),items:[]};ED().push(p);saveP();pActive=p.id;save(KPA,pActive);editItem=draft=null;render();const i=document.querySelector(`[data-pname="${p.id}"]`);i.focus();i.select();return}
@@ -1275,7 +1330,7 @@ document.addEventListener('click',ev=>{
     plans.forEach(pl=>pl.days.forEach(dd=>dd.items.forEach(x=>{if(x!==it&&!seen.has(x)&&exKey(x)===k){seen.add(x);where.push(`${pl.name} (${dd.name})`)}})));bank.forEach(x=>{if(x!==it&&!seen.has(x)&&exKey(x)===k){seen.add(x);where.push('Øvelsesbanken')}});
     if(!hist.length){askConfirm(`Er du sikker på, at du vil slette øvelsen "${it.name}"? Din historik for øvelsen bliver ikke slettet.`,rm);return}
     if(where.length){askConfirm(`Er du sikker på, at du vil slette øvelsen "${it.name}"? Øvelsen findes også i ${where.join(', ')}, så historikken for øvelsen bliver ikke slettet.`,rm);return}
-    const n=hist.length;askConfirm(`Er du sikker på, at du vil slette øvelsen "${it.name}"? Vælg, om historikken for øvelsen (${n} pas) også skal slettes.`,rm,{yes:'Slet øvelsen',alt:`Slet øvelsen og historikken (${n} pas)`,altFn:()=>askConfirm(`Er du sikker? ${n} pas med "${it.name}" slettes og kan ikke hentes igen uden en backup.`,()=>{const ids=new Set(entries.filter(e=>isEx(e,it)).map(e=>e.id));entries=entries.filter(e=>!ids.has(e.id));saveE();rm();$('status').textContent=`${it.name} og ${ids.size} pas er slettet.`},{yes:'Ja, slet'})});return}
+    const n=hist.length;askConfirm(`Er du sikker på, at du vil slette øvelsen "${it.name}"? Vælg, om historikken for øvelsen (${n} pas) også skal slettes.`,rm,{yes:'Slet øvelsen',alt:`Slet øvelsen og historikken (${n} pas)`,altFn:()=>askConfirm(`Er du sikker? ${n} pas med "${it.name}" slettes og kan ikke hentes igen uden en backup.`,()=>{const ids=new Set(entries.filter(e=>isEx(e,it)).map(e=>e.id));entries=entries.filter(e=>!ids.has(e.id));saveE();rm();say(`${it.name} og ${ids.size} pas er slettet.`)},{yes:'Ja, slet'})});return}
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;
@@ -1291,7 +1346,8 @@ document.addEventListener('change',ev=>{
   if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
   if(t.dataset.move&&t.value){const{p,i}=findItem(t.dataset.move);const[it]=p.items.splice(i,1);const to=dayById(t.value);to.items.push(it);saveP();
-    $('status').textContent=`${it.name} er flyttet til ${to.name}.`;render();return}
+    say(`${it.name} er flyttet til ${to.name}.`);render();return}
+  if(t.id==='daySel'){active=t.value;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
   if(t.id==='date'){open=draft=null;applyPlanFor(dateSel());restoreDraft();render();return}
   if(t.id==='calday'){calDay=t.value;return}
   if(t.id==='g-date'){gDate=t.value;return}
@@ -1311,9 +1367,9 @@ $('exp').addEventListener('click',()=>{
 });
 $('impBtn').addEventListener('click',()=>$('imp').click());
 $('viewer').addEventListener('click',ev=>{if(ev.target===$('viewer')||ev.target===$('viewImg'))$('viewer').hidden=true});
-$('photoIn').addEventListener('change',async()=>{const files=[...$('photoIn').files];$('photoIn').value='';if(!files.length||!draft)return;const dr=draft;$('status').textContent='Gemmer foto …';
+$('photoIn').addEventListener('change',async()=>{const files=[...$('photoIn').files];$('photoIn').value='';if(!files.length||!draft)return;const dr=draft;say('Gemmer foto …',2,'foto');
   let n=0;for(const f of files){try{const url=await shrink(f),id=uid();await idb.put(id,url);photoCache[id]=url;(dr.photos=dr.photos||[]).push(id);n++}catch(e){}}
-  $('status').textContent=n?(n===1?'Foto tilføjet. Husk at trykke Gem.':n+' fotos tilføjet. Husk at trykke Gem.'):'Fotoet kunne ikke gemmes.';if(draft===dr){persistDraft();render()}});
+  if(n)say(n===1?'Foto tilføjet. Husk at trykke Gem.':n+' fotos tilføjet. Husk at trykke Gem.');else say('Fotoet kunne ikke gemmes.',1,'foto');if(draft===dr){persistDraft();render()}});
 $('imp').addEventListener('change',async()=>{
   const file=$('imp').files[0];if(!file)return;reloadData(true);importing=true;
   try{
@@ -1342,8 +1398,8 @@ $('imp').addEventListener('change',async()=>{
     /* fra 15.20.0: Garmin-tal (aldrig nøglen); en dag, der er færdig på telefonen, ændres ikke, og en ufærdig dag erstattes kun af en færdig */
     if(!Array.isArray(data)&&data.gdata&&typeof data.gdata==='object'){const gd=gdGet();['nat','pas'].forEach(k=>Object.entries(obj(data.gdata[k])).forEach(([d,v])=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&v&&typeof v==='object'&&!gFinal(gd[k][d])&&(gFinal(v)||!gd[k][d]))gd[k][d]=v}));save(KGD,gd)}
     linkEntries(!Array.isArray(data)&&(+data.version||0)<9&&Array.isArray(data.plans)?new Set(data.plans.flatMap(p=>(p.days||[]).flatMap(d=>(d.items||[]).map(x=>x.id))).concat((data.bank||[]).map(x=>x.id))):null);saveE();saveP();render();
-    $('status').textContent=`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`;
-  }catch(e){$('status').textContent='Filen kunne ikke læses som backup.';render()}
+    say(`Backup hentet: ${what} og ${inE.length} registrerede øvelser.`,0,'backup');
+  }catch(e){say('Filen kunne ikke læses som backup.',1,'backup');render()}
   importing=false;if(reloadPend)reloadData();$('imp').value='';
 });
 
