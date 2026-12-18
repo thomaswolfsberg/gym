@@ -98,8 +98,6 @@ textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .item .ed{grid-column:1/-1;border-top:0;padding:8px 0 10px}
 .e{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .empty{color:var(--mut);padding:14px 0}
-.day{margin-top:16px}.day h3{font-size:13px;margin:0 0 4px;color:var(--mut);font-weight:500}
-.day ul{background:var(--card);border-radius:8px;padding:0 14px}.day .e{border-bottom:0}
 #status{position:fixed;z-index:6;left:0;right:0;bottom:calc(var(--barH) + 8px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;padding:0 max(4vw,14px);display:grid;gap:6px;pointer-events:none}
 .msg{display:flex;align-items:center;gap:8px;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:500;background:var(--ink);color:var(--bg);box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:auto}
 .msg span{flex:1}
@@ -123,12 +121,14 @@ textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .ver{font-size:12px;color:var(--mut);margin:18px 0 0;text-align:center}
 .flag{color:var(--accT);font-size:13px;font-weight:500}
 .alist{margin:0}.alist li{border-bottom:1px solid var(--line)}.alist li:last-child{border-bottom:0}
-#analysis>.alist,.amore>.alist{background:var(--card);border-radius:8px;padding:0 14px}
-.arow{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;align-items:start;width:100%;background:none;border:0;padding:10px 0;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
-.arow b{font-weight:600}
-.adot{width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--mut)}.adot.warn{background:var(--acc)}.adot.ok{background:var(--ok)}
-.amore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
-.adet{margin:0 0 10px;font-size:14px}
+.alist.box{background:var(--card);border-radius:8px;padding:0 14px}
+.sg2{display:grid;grid-template-columns:1fr 1fr}
+.dhd{font-size:13px;font-weight:500;color:var(--mut);margin:16px 0 6px}.dhd.warn{color:var(--accT)}
+.arow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;background:none;border:0;padding:9px 0;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.arow .meta,.arow .flag{display:block}
+.arow .rv{flex:none;font-size:14px;color:var(--mut);white-space:nowrap}
+.arow .rv::after{content:"›";content:"›" / "";font-size:20px;line-height:1;margin-left:8px;vertical-align:-2px}
+.adet{margin:0;font-size:14px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .editbar{background:var(--card);border-radius:8px;padding:12px 14px;margin-bottom:14px;display:grid;gap:10px;font-size:15px}
 .editbar .primary{flex:0 0 auto;min-height:42px}
@@ -173,7 +173,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .calblock b{font-weight:600}
 .calblock ul{margin:0}
 .calblock .e{padding:6px 0}
-.calblock .e:last-child,.sbox .e:last-child{border-bottom:0}
+.calblock .e:last-child,.sbox .e:last-child,.alist .e:last-child{border-bottom:0}
 .calblock .row .primary{flex:1 0 auto}
 .calblock .ed{border-top:0;padding:4px 0}
 .cg.wk8{grid-template-columns:30px repeat(7,minmax(0,1fr))}
@@ -228,17 +228,22 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 
   <section id="v-dev" hidden>
     <div id="analysis"></div>
-    <h2 style="margin:22px 0 6px">Øvelse</h2>
-    <label for="filter" class="vh">Øvelse</label>
-    <select id="filter"></select>
-    <div id="chartBox" hidden>
-      <p class="adet" id="adet"></p>
-      <div class="chips" id="mchips"></div>
-      <p class="msum" id="msum"></p>
-      <div class="fig"><svg id="chart" role="img" aria-label="Udviklingsgraf"></svg><div class="ctip" id="ctip" hidden></div></div>
-      <p class="mnote" id="mnote"></p>
+    <div id="devEx" hidden>
+      <button class="ghost back" type="button" id="devBack" data-devback></button>
+      <h2 id="devName" style="margin:4px 0 2px"></h2>
+      <p id="devSt" style="margin:0"></p>
+      <div id="chartBox" hidden>
+        <div class="chips" id="mchips"></div>
+        <p class="msum" id="msum"></p>
+        <div class="fig"><svg id="chart" role="img" aria-label="Udviklingsgraf"></svg><div class="ctip" id="ctip" hidden></div></div>
+        <p class="mnote" id="mnote"></p>
+      </div>
+      <div id="adetBox" hidden>
+        <h2>Vurdering</h2>
+        <div class="sbox"><p class="adet" id="adet"></p></div>
+      </div>
+      <div id="hist"></div>
     </div>
-    <div id="hist"></div>
   </section>
 
   <section id="v-set" hidden>
@@ -370,7 +375,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.22.0',APP_DATE='18. dec. 2026';
+const APP_VERSION='15.23.0',APP_DATE='18. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -751,6 +756,8 @@ function analyze(it){
     if(rl.st==='back'){info.push(`Niveauet er tilbage (${rl.at}. pas efter ${k}).`)}
     else if(rl.st==='fail'){warns.push(`Niveauet ikke tilbage efter ${rl.lim} pas${rl.kind==='vedl'?' efter vedligehold':''}`);info.push(`Niveauet er ikke tilbage efter ${rl.lim} pas efter ${k} (niveau før: ${fm(rl.lv)} ${unit}).`)}
     else{recLine=rl.wait&&!rl.n?`Efter ${k}: venter (syg)`:`Efter ${k}: ikke tilbage endnu (${rl.n} af ${rl.lim})`;info.push(recLine+'.')}}
+  /* fra 15.23.0: til listen under Udvikling – den ekstra linje (deload, vedligehold, plan, genopbygning) og antal dage i trendlinjen */
+  res.sub=dlRow||vRow||planRow||recLine;res.span=span;
   /* tests: kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt), sammenlignet med forrige gyldige test */
   let prevT=null;const tests=P.filter(p=>p.type==='test').map(p=>{const s=by[p.d],wtd=s.some(x=>+x.kg>0),v=wtd?Math.max(...s.map(x=>(+x.kg||0)*(1+(+x.reps||0)/30))):Math.max(...s.map(x=>+x.reps||0)),u=wtd?'kg':sec?'sek':'reps',nm=wtd?'estimeret 1RM':sec?'længste sæt':'flest reps i ét sæt',fv=wtd?fmtKg(Math.round(v*10)/10):String(Math.round(v));
     let t;if(p.syg)t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u} (under sygdom – bruges ikke som sammenligning).`;else if(!prevT)t=`Første test (${shortDate(p.d)}): ${nm} ${fv} ${u}.`;else t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u}. ${pctTxt((v-prevT.v)/prevT.v*100)} siden sidste test ${shortDate(prevT.d)}`;
@@ -764,12 +771,12 @@ function analyze(it){
   const out=P.filter(p=>inW(p)&&!p.inc&&p.type!=='test'),oc={};out.forEach(p=>{const k=p.why==='vedl'?'vedligehold':p.type==='deload'?'deload':p.syg||p.why==='syg'?'syg':p.inj?'skadet':p.low?'↓':p.recK==='vedl'?'efter vedligehold':'efter pause/deload';oc[k]=(oc[k]||0)+1});
   const det=`Trend ${shortDate(F[0].d)} – ${shortDate(F[F.length-1].d)} (${per}): ${fm(vS)} → ${fm(vE)} ${unit} (${pctTxt(pct)}). Typisk variation ±${fm(sig)} ${unit}.`+(out.length?` ${out.length} pas holdt ude af trendlinjen (${Object.entries(oc).map(([k,n])=>n+' '+k).join(', ')}).`:'');
   Object.assign(res,{pct,trend:{f:f2,tS,tE},sig,thr});
-  const fald=ts==='fald',trendL=`${ts==='fremgang'?'Fremgang':ts==='fald'?'Fald':'På niveau'} ${pctTxt(pct)} (${per})`;
+  const fald=ts==='fald',trendL=`${ts==='fremgang'?'Fremgang':ts==='fald'?'Fald':'På niveau'} ${pctTxt(pct)} (${per})`;res.tl=trendL;
   if(goal==='po'){if(fald)return fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts,'fald');
     /* fremgang kun på Normal-pas siden seneste dag med Vedligehold i kalenderen (inden for perioden) */
     let lm=null;for(let k=0;k<=7*S.weeks;k++){const dd=addDays(todayIso,-k);if(intentOn(dd)==='maint'){lm=dayNum(dd);break}}
     const N=F.filter(p=>p.type==='normal'&&(lm==null||p.t>lm)),spN=N.length?N[N.length-1].t-N[0].t:0;
-    if(N.length<A_MIN||spN<A_SPAN){const hv=lm!=null,vf=vRes.line==='Fald under vedligehold';return fin('ok','',dlRow||vRow||planRow||recLine||(hv?(vf&&!vRes.warn&&rl&&rl.kind==='vedl'&&rl.st==='back'?`Niveauet er tilbage (${rl.at}. pas efter vedligehold)`:vf?'Fald under vedligehold':'Vedligehold: niveauet holdes'):'For få pas med opbygning'),(hv?`${vf?'':'Vedligehold: niveauet holdes. '}Fremgang vurderes, når der er mindst ${A_MIN} pas med opbygning over mindst ${A_SPAN} dage. `:'For få pas med opbygning til at vurdere fremgang. ')+det,ts,'niveau')}
+    if(N.length<A_MIN||spN<A_SPAN){const hv=lm!=null,vf=vRes.line==='Fald under vedligehold';res.tl=hv?(vf&&!vRes.warn&&rl&&rl.kind==='vedl'&&rl.st==='back'?`Niveauet er tilbage (${rl.at}. pas efter vedligehold)`:vf?'Fald under vedligehold':'Vedligehold: niveauet holdes'):'For få pas med opbygning';return fin('ok','',dlRow||vRow||planRow||recLine||res.tl,(hv?`${vf?'':'Vedligehold: niveauet holdes. '}Fremgang vurderes, når der er mindst ${A_MIN} pas med opbygning over mindst ${A_SPAN} dage. `:'For få pas med opbygning til at vurdere fremgang. ')+det,ts,'niveau')}
     const fN=theil(N),cN=fN(N[N.length-1].t)-fN(N[0].t),thN=thrAt(fN(N[0].t),sig);
     return cN>thN?fin('ok','',dlRow||vRow||planRow||recLine||trendL,'Fremgang. '+det,ts,'fremgang'):fin('warn','Ingen fremgang','','Ingen tydelig fremgang i pas med opbygning. '+det,ts,'niveau')}
   if(goal==='maint')return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||vRow||planRow||recLine||trendL,(vRes.line==='Fald under vedligehold'?'':'Niveauet holdes. ')+det,ts);
@@ -802,8 +809,7 @@ function linkEntries(oldIds){let ch=false;
   entries.forEach(e=>{if(e.ex)return;const r=RENAMED[String(e.name).trim().toLowerCase()],it=(r&&allItems().find(x=>x.id===r))||findByName(e.name);if(it){e.ex=exKey(it);ch=true}});
   if(ch)saveE()}
 const keyName=k=>{const it=itemByKey(k);if(it)return it.name;const l=entries.filter(e=>entKey(e)===k).sort((a,b)=>a.date<b.date?-1:1).pop();return l?l.name:k};
-let metricUser=false,amoreOpen=false;
-document.addEventListener('toggle',ev=>{if(ev.target.classList&&ev.target.classList.contains('amore'))amoreOpen=ev.target.open},true);
+let metricUser=false;
 /* grupper: kropsregioner, egne grupper, fokus, træningsdag (fra 15.9.0) */
 let agView='reg',agOpen=null;
 const allGroups=()=>[...new Set(allItems().flatMap(it=>it.groups||[]))].sort((a,b)=>a.localeCompare(b,'da'));
@@ -816,20 +822,30 @@ function groupLine(name,arr){const v=arr.filter(x=>['fremgang','niveau','fald'].
   if(!v.length)return`${name}: for få pas (${arr.length} ${arr.length===1?'øvelse':'øvelser'})`;
   const avg=v.reduce((s,x)=>s+x.a.pct,0)/v.length,c=k=>v.filter(x=>x.a.gs===k).length;
   return`${name}: ${pctTxt(avg)} i gennemsnit · ${c('fremgang')} fremgang, ${c('niveau')} på niveau, ${c('fald')} fald${few?` (${few} med for få pas)`:''}`}
+/* fra 15.23.0: Udvikling åbner med en liste (devView: 'ex' = øvelser efter udvikling, 'grp' = grupper); devOpen = øvelsen, hvis egen side er åben (null = listen) */
+let devView='ex',devOpen=null,devFrom='dev',devY=0;
+const DC=[['warn','Kræver opmærksomhed'],['up','Fremgang'],['few','For lidt data'],['rest','Øvrige']];
+const devCat=a=>a.st==='warn'?'warn':a.st==='off'?'rest':a.gs==='few'?'few':a.gs==='fremgang'?'up':'rest';
+const devFew=a=>a.n<A_MIN?`For få pas (${a.n} af ${A_MIN})`:`For få dage (${a.span} af ${A_SPAN})`;
+/* øvelsens status i ord (øvelsens side og grupperne) */
+const devStat=a=>{const c=devCat(a);return c==='warn'?a.short:c==='up'?a.tl:c==='few'?devFew(a):a.tl||a.line};
+/* række: navn, evt. ekstra linje og tal; under overskrifterne (hd) står status ikke igen */
+function devRow({it,a},hd){const c=devCat(a),t0=hd&&(c==='up'||c==='few')?'':devStat(a),t=t0&&a.sub&&a.sub.startsWith(t0)?a.sub:t0,rv=!hd?'':c==='up'?pctTxt(a.pct):c==='few'?(a.n<A_MIN?`${a.n} af ${A_MIN} pas`:`${a.span} af ${A_SPAN} dage`):'';
+  return `<li><button type="button" class="arow" data-aex="${esc(exKey(it))}"><span><b>${esc(it.name)}</b>${t?`<span class="${c==='warn'?'flag':'meta'}">${esc(t)}</span>`:''}${a.sub&&a.sub!==t?`<span class="meta">${esc(a.sub)}</span>`:''}</span><span class="rv">${rv}</span></button></li>`}
 function renderAnalysis(){
-  const pl=curPlan(),an=pl.days.flatMap(d=>d.items.map(it=>({it,a:analyze(it)}))),ord={warn:0,ok:1,few:2,off:3};an.sort((x,y)=>ord[x.a.st]-ord[y.a.st]);
-  const row=({it,a})=>`<li><button type="button" class="arow" data-aex="${esc(exKey(it))}"><span class="adot ${a.st}"></span><span><b>${esc(it.name)}</b><span class="meta"> · ${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gæt)':''} · ${GOAL[a.goal]}</span><br><span class="${a.st==='warn'?'flag':'meta'}">${esc(a.line)}</span></span></button></li>`;
-  const w=an.filter(x=>x.a.st==='warn'),rest=an.filter(x=>x.a.st!=='warn'),pt=lowPattern(),S=AS();
-  const injW=marks.some(m=>m.type==='inj'&&dayNum(m.date)>=dayNum(todayIso)-7*S.weeks),noReg=[...new Set(an.filter(x=>!(x.it.regions||[]).length).map(x=>exKey(x.it)))].length;
-  const gd=groupData(pl,agView);
-  $('analysis').innerHTML=`<h2 style="margin:4px 0 4px">Analyse</h2>`+(pt.on?`<p class="flag" style="margin:0 0 6px">Flere pas under forventning – mulig utilstrækkelig restitution (${pt.txt}).</p>`:'')
-    +(injW&&noReg?`<p class="meta" style="margin:0 0 6px">${noReg} ${noReg===1?'øvelse har':'øvelser har'} ingen kropsregion og kan ikke kobles til skaden.</p>`:'')
-    +(an.length?`<h3 style="margin:10px 0 4px">Grupper</h3><div class="chips" style="margin-bottom:6px">${Object.entries(GV).map(([k,l])=>`<button type="button" data-agv="${k}" aria-pressed="${agView===k}">${l}</button>`).join('')}</div>
-    <ul class="alist">${gd.map(([g,arr])=>`<li><button type="button" class="agrp" data-agrp="${esc(g)}" aria-expanded="${agOpen===g}">${esc(groupLine(g,arr))}</button>${agOpen===g?`<ul class="alist" style="margin-left:14px">${arr.map(x=>row({it:x.it,a:x.a})).join('')}</ul>`:''}</li>`).join('')}</ul>
-    <h3 style="margin:14px 0 4px">Øvelser</h3><p class="meta" style="margin:0 0 6px">${esc(pl.name)}: ${w.length?`${w.length} ${w.length===1?'øvelse kræver':'øvelser kræver'} opmærksomhed.`:'Ingen øvelser kræver opmærksomhed lige nu.'}</p>
-    ${w.length?`<ul class="alist">${w.map(row).join('')}</ul>`:''}${rest.length?`<details class="amore" ${amoreOpen?'open':''}><summary>Vis ${w.length?'resten af ':''}øvelserne (${rest.length})</summary><ul class="alist">${rest.map(row).join('')}</ul></details>`:''}`
-    :'<p class="meta">Der er ingen øvelser i dit aktive program.</p>')+
-    `<button class="ghost" type="button" data-copyai style="margin-top:10px">Kopiér til Claude</button><textarea id="aiText" readonly hidden style="margin-top:8px;min-height:160px"></textarea>`;
+  const pl=curPlan(),seen=new Set(),an=pl.days.flatMap(d=>d.items).filter(it=>!seen.has(exKey(it))&&seen.add(exKey(it))).map(it=>({it,a:analyze(it)})),pt=lowPattern(),S=AS();
+  const injW=marks.some(m=>m.type==='inj'&&dayNum(m.date)>=dayNum(todayIso)-7*S.weeks),noReg=an.filter(x=>!(x.it.regions||[]).length).length;
+  const other=[...new Set(entries.map(entKey))].filter(k=>!seen.has(k)).sort((a,b)=>keyName(a).localeCompare(keyName(b),'da'));
+  let h=`<div class="chips sg2">${[['ex','Øvelser'],['grp','Grupper']].map(([k,l])=>`<button type="button" data-dview="${k}" aria-pressed="${devView===k}">${l}</button>`).join('')}</div>`
+    +(pt.on?`<p class="flag" style="margin:0 0 6px">Flere pas under forventning – mulig utilstrækkelig restitution (${pt.txt}).</p>`:'')
+    +(injW&&noReg?`<p class="meta" style="margin:0 0 6px">${noReg} ${noReg===1?'øvelse har':'øvelser har'} ingen kropsregion og kan ikke kobles til skaden.</p>`:'');
+  if(devView==='grp')h+=an.length?`<div class="chips" style="margin-bottom:8px">${Object.entries(GV).map(([k,l])=>`<button type="button" data-agv="${k}" aria-pressed="${agView===k}">${l}</button>`).join('')}</div>
+    <ul class="alist box">${groupData(pl,agView).map(([g,arr])=>`<li><button type="button" class="agrp" data-agrp="${esc(g)}" aria-expanded="${agOpen===g}">${esc(groupLine(g,arr))}</button>${agOpen===g?`<ul class="alist" style="margin-left:14px">${arr.map(x=>devRow(x)).join('')}</ul>`:''}</li>`).join('')}</ul>`:'';
+  else{h+=an.length?`<p class="meta" style="margin:0">${esc(pl.name)}${an.some(x=>devCat(x.a)==='warn')?'':': Ingen øvelser kræver opmærksomhed lige nu.'}</p>`+DC.map(([c,l])=>{const q=an.filter(x=>devCat(x.a)===c);return q.length?`<h3 class="dhd ${c}">${l} (${q.length})</h3><ul class="alist box" data-dcat="${c}">${q.map(x=>devRow(x,true)).join('')}</ul>`:''}).join(''):'';
+    if(other.length)h+=`<h3 class="dhd">Ikke i dit program (${other.length})</h3><ul class="alist box" data-dcat="other">${other.map(k=>`<li><button type="button" class="arow" data-aex="${esc(k)}"><b>${esc(keyName(k))}</b><span class="rv"></span></button></li>`).join('')}</ul>`}
+  if(!an.length)h+='<p class="meta">Der er ingen øvelser i dit aktive program.</p>';
+  if(!entries.length)h+='<p class="empty">Når du har registreret træning, kan du følge udviklingen i hver øvelse her.</p>';
+  $('analysis').innerHTML=h+`<button class="ghost" type="button" data-copyai style="margin-top:14px">Kopiér til Claude</button><textarea id="aiText" readonly hidden style="margin-top:8px;min-height:160px"></textarea>`;
 }
 function aiSummary(){const pl=curPlan(),L=[`Træningsanalyse fra min træningslog (${fmtDate(todayIso)})`,`Aktivt program: ${pl.name}`,'',
   `Appens regler (fra 15.9.0): Hvert pas får en type ud fra kalenderen: Normal (Opbygning eller ingen hensigt), Vedligehold, Deload eller Test. Syg, Skadet (kropsregion) og ↓ lægges oven på. Fokus afgør, hvilket tal der følges (styrke = estimeret 1RM, power = tungeste vægt, hypertrofi og stabilitet = volumen, udholdenhed, mobilitet og plyometri = reps/tid i alt). Udviklingen regnes som en robust trendlinje (Theil–Sen) over de seneste ${AS().weeks} uger gennem normale pas og vedligeholdspas. Deload-, syg-, skadet- og ↓-pas tæller kun med, hvis de ligger på niveau; testpas aldrig. ↓-pas, der indgår i et mønster (2 træningsdage i træk eller 3 af 5 træningsdage i træk), tæller med. En vurdering kræver mindst ${A_MIN} pas over mindst ${A_SPAN} dage. Ændringen regnes fra første til seneste pas i trendlinjen og vurderes mod den største af min typiske variation omkring trendlinjen og en mindste relevante ændring på ${String(AS().mrae).replace('.',',')} %. Fald vurderes på alle pas i trendlinjen; fremgang kun på pas med opbygning siden seneste dag med Vedligehold i kalenderen. Ved genoptræning markeres også et stort hop fra pas til pas. Deload vurderes på, om forslaget blev fulgt, og hvor meget lavere loaden var end de 3 seneste normale pas. Efter deload og efter pause (mere end ${AS().pause} dage, eller Syg/Skadet siden sidste pas) vurderes, om niveauet er tilbage inden for ${AS().drec} pas; pas under niveau i mellemtiden holdes ude af trendlinjen uden advarsel. Vedligehold (fra 15.14.0): på dage med Vedligehold viser appen færre sæt (sæt % ned) med samme vægt og reps som i seneste normale pas. Vedligeholdspas med færre sæt end normalt indgår ikke i den almindelige trendlinje for volumen og reps/tid i alt; de sammenlignes med hinanden (fra 2. pas mod det første, ved mindst ${A_MIN} pas over ${A_SPAN} dage i en egen trendlinje), og fald i en igangværende vedligeholdsperiode giver advarsel. Appen viser, om vedligehold blev fulgt (færre sæt med samme vægt og reps som planlagt), og efter vedligehold, om niveauet er tilbage inden for ${AS().vrec} pas. For estimeret 1RM, tungeste vægt og bedste sæt tæller vedligeholdspas i den almindelige trendlinje. Pause og failure/RIR (fra 15.15.0): pause mellem sæt, ved unilaterale øvelser også pause mellem sider / ved hvert sideskift og rækkefølgen, samt valget failure/RIR (failure = 0) indgår som faktorer i samme beregning som trendlinjen (regression med flere forklarende variable). En faktor bestemmes kun ud fra mine egne registreringer i perioden og bruges kun, når 95 %-sikkerhedsintervallet ikke rummer nul; ellers bruges den ikke, og analysen er som uden faktorer. Når en faktor bruges, sammenlignes hver registrering med det forventede tal ved dens egen pause og valg – også ved niveau tilbage, vedligehold, stort hop og vurderingen af, om deload-, syg-, skadet- og ↓-pas er på niveau, men ikke ved deloadens load, \"fulgt\" og tests – og trendens tal er udtrykt ved forholdene ved den seneste registrering, der indgår i beregningen. Registreringer uden oplyst failure/RIR tæller med, men ikke i RIR-faktoren. Træn viser et forslag; holdt det ikke ved seneste registrering, står \"Planen holdt ikke\" med det udførte mod det planlagte og hvad der var ændret siden passet, forslaget byggede på – appen nævner ingen årsag. Ved hver registrering står pauser, rækkefølge og failure/RIR i ( ). Tests måles i kapacitet (estimeret 1RM, ellers flest reps/længste tid i ét sæt) og sammenlignes med forrige gyldige test. I [ ] ved hvert pas står dagens hensigt (Opbygning, Vedligehold, Let / deload eller Test), markeringer (Fridag, Syg, Skadet med kropsregion) og "↓ ikke som tænkt", hvis passet blev dårligere end tænkt. Oversigten nederst viser hensigt og markeringer uge for uge.`+(gOn()?` Garmin (fra 15.20.0): afsnittet "Garmin pr. pas" viser tal fra Garmin-uret ved hvert pas: puls gennemsnit/maks., Training Effect aerob/anaerob og kalorier fra urets styrkeaktivitet, Body Battery ved passets start samt HRV (nattens gennemsnit, 7-dages gennemsnit) og søvn (længde og score) fra natten, der slutter på passets dato. Tallene indgår ikke i appens vurdering.`:''),''];
@@ -852,21 +868,33 @@ function aiSummary(){const pl=curPlan(),L=[`Træningsanalyse fra min træningslo
     if(lw.length)L.push('  Ikke som tænkt (↓): '+lw.map(x=>x+(low[x].trim()?': '+low[x].trim():'')).join(' | '))}
   if(!any)L.push('Ingen hensigt eller markeringer registreret.');L.push('');
   L.push('Vurdér min udvikling ud fra mine mål og analyseprincipper, og foreslå konkrete justeringer.');return L.join('\n')}
-let devSel='';
 function renderHist(){
-  const n=[...new Set(entries.map(entKey))].sort((a,b)=>keyName(a).localeCompare(keyName(b),'da'));
-  if(!n.includes(devSel)){const last=[...entries].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts)[0];devSel=last?entKey(last):''}
-  $('filter').innerHTML=(n.length?'':'<option value="">Ingen øvelser endnu</option>')+n.map(x=>`<option value="${esc(x)}">${esc(keyName(x))}</option>`).join('');
-  $('filter').value=devSel;
-  renderAnalysis();
-  const f=devSel;$('chartBox').hidden=!f;const fi=f&&(itemByKey(f)||(f.startsWith('n:')?findByName(keyName(f)):null)),fa=fi&&analyze(fi);
+  if(devOpen&&!itemByKey(devOpen)&&!entries.some(e=>entKey(e)===devOpen))devOpen=null;
+  const f=devOpen;$('analysis').hidden=!!f;$('devEx').hidden=!f;if(!f){renderAnalysis();return}
+  const fi=itemByKey(f)||(f.startsWith('n:')?findByName(keyName(f)):null),fa=fi&&analyze(fi),list=entries.filter(e=>entKey(e)===f).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.ts-b.ts);
+  $('devBack').textContent='‹ '+(devFrom==='cal'?'Kalender':devView==='grp'?'Grupper':'Øvelser');$('devName').textContent=keyName(f);
+  $('devSt').className=fa&&fa.st==='warn'?'flag':'meta';$('devSt').textContent=fa&&list.length?devStat(fa):'';
+  $('chartBox').hidden=!list.length;$('adetBox').hidden=!fa;
   if(!metricUser)metric=fa&&fa.mk?CHARTKEY[fa.mk]:null;
   $('adet').innerHTML=fa?`<b>${FOCUS[fa.focus]}${fa.guess&&fa.focus!=='tech'?' (gæt ud fra reps)':''} · ${GOAL[fa.goal]}</b><br><span class="${fa.st==='warn'?'flag':''}">${esc(fa.txt)}</span>${fa.tests&&fa.tests.length?`<br><span class="meta">${fa.tests.map(esc).join('<br>')}</span>`:''}${gOn()&&/Planen holdt ikke:/.test(fa.txt)?(()=>{const ld=gPlanD[f];return ld?`<br><span class="meta">Garmin ${shortDate(ld)}: ${esc(gLine(ld,true))}</span>`:''})():''}`:'';
-  if(!f){$('hist').innerHTML='<p class="empty">Når du har registreret træning, kan du følge udviklingen i hver øvelse her.</p>';return}
+  if(!list.length){$('hist').innerHTML='<p class="empty">Ingen registrerede sæt endnu.</p>';return}
   chartAna=fa||null;renderChart(f);
-  const list=entries.filter(e=>entKey(e)===f).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.ts-b.ts);
-  $('hist').innerHTML=list.map(e=>`<div class="day"><h3>${fmtDate(e.date)}</h3><ul><li class="e"><div class="name">${esc(exName(e))}</div><div>${nums(e)}</div><div class="meta" style="grid-column:1/-1">${pzCard(e,(e.sets||[]).length)}${e.uni&&e.order?` · <span style="white-space:nowrap">${ORD[e.order]}</span>`:''}${e.rir!=null?` · <span style="white-space:nowrap">${rirTxt(e.rir)}</span>`:''}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li></ul></div>`).join('');
+  $('hist').innerHTML=`<h2>Historik</h2><ul class="alist box">${list.map(e=>`<li class="e"><div>${shortDate(e.date)}${e.date.slice(0,4)!==todayIso.slice(0,4)?' '+e.date.slice(0,4):''}</div><div>${nums(e)}</div><div class="meta" style="grid-column:1/-1">${pzCard(e,(e.sets||[]).length)}${e.uni&&e.order?` · <span style="white-space:nowrap">${ORD[e.order]}</span>`:''}${e.rir!=null?` · <span style="white-space:nowrap">${rirTxt(e.rir)}</span>`:''}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>`;
 }
+
+/* ---------- undersider og telefonens tilbage-funktion (fra 15.23.0) ----------
+   Et åbent punkt under Indstillinger og en øvelses side under Udvikling lægger ét trin i browserens historik, så telefonens tilbage-funktion går tilbage som pilen øverst.
+   Lukkes undersiden på en anden måde (pil, fane), tages trinnet af igen (subSkip = det næste popstate er vores eget). */
+let subH=false,subSkip=false;
+const subOpen=()=>(tab==='set'&&!!setOpen)||(tab==='dev'&&!!devOpen);
+const subPush=()=>{try{if(!(history.state&&history.state.sub)){history.scrollRestoration='manual';history.pushState({sub:1},'')}}catch(e){}};
+function subSync(){const o=subOpen();if(o&&!subH){subH=true;if(!subSkip)subPush()}else if(!o&&subH){subH=false;if(!subSkip&&history.state&&history.state.sub){subSkip=true;history.back()}}}
+function subClose(){if(tab==='set'){setOpen=null;render();window.scrollTo({top:0})}else if(tab==='dev'){if(devFrom==='cal')tab='cal';devOpen=null;render();window.scrollTo({top:devY})}}
+window.addEventListener('popstate',()=>{if(subSkip){subSkip=false;if(subH)subPush();return}if(!subH)return;
+  /* et felt, der er ved at blive rettet, gemmes først; en åben bekræftelse lukkes uden at gøre noget */
+  const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();if(!$('dlg').hidden)closeDlg();subH=false;subClose()});
+/* genindlæst midt på en underside: appen starter på Træn, så trinnet tages af */
+if(history.state&&history.state.sub){subSkip=true;history.back()}
 
 /* ---------- Kalender ---------- */
 let calMonth=todayIso.slice(0,7),calSel=todayIso,calForm=false,calRep=false,calWeeks=6,calDay='',calMoveId=null,planBanner=null,sesEdit=null;
@@ -990,7 +1018,7 @@ function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
   if(tab==='train')renderTrain();if(tab==='prog')renderProg();if(tab==='cal')renderCal();if(tab==='dev')renderHist();
   if(tab==='set')renderSet();
-  renderTop();
+  renderTop();subSync();
 }
 
 /* ---------- Indstillinger: Garmin (fra 15.17.0) ----------
@@ -1263,7 +1291,8 @@ document.addEventListener('click',ev=>{
   if(d.uni!==undefined&&draft){draft.uni=!draft.uni;if(draft.pauseSide==null)draft.pauseSide=180;persistDraft();render();return}
   if(d.order&&draft){draft.order=d.order;persistDraft();render();return}
   if(d.metric){metric=d.metric;metricUser=true;render();return}
-  if(d.aex!==undefined){devSel=d.aex;metricUser=false;render();const cb=$('chartBox');if(cb)cb.scrollIntoView({block:'start'});return}
+  if(d.aex!==undefined){devOpen=d.aex;devFrom='dev';devY=window.scrollY;metricUser=false;render();window.scrollTo({top:0});return}
+  if(d.dview){devView=d.dview;render();return}
   if(d.copyai!==undefined){const txt=aiSummary(),fb=()=>{const ta=$('aiText');ta.value=txt;ta.hidden=false;ta.focus();ta.select();say('Kunne ikke kopiere automatisk. Markér teksten i feltet og kopiér den.',1,'kopi')};
     try{navigator.clipboard.writeText(txt).then(()=>{say('Kopieret. Sæt teksten ind i en chat i dit Gym App-projekt i Claude.',0,'kopi')},fb)}catch(e){fb()}return}
   if(d.bwsave!==undefined){const kg=num($('bwkg').value),dt=$('bwdate').value||todayIso;if(!(kg>0)){$('bwkg').focus();return}const ex=bw.find(x=>x.date===dt);if(ex)ex.kg=kg;else bw.push({id:uid(),date:dt,kg});saveP();say(`Kropsvægt ${fmtKg(kg)} kg gemt for ${shortDate(dt)}.`.replace('..','.'));render();return}
@@ -1276,7 +1305,7 @@ document.addEventListener('click',ev=>{
   if(d.agv){agView=d.agv;agOpen=null;render();return}
   if(d.agrp!==undefined){agOpen=agOpen===d.agrp?null:d.agrp;render();return}
   if(d.unit&&draft){draft.unit=d.unit;persistDraft();render();return}
-  if(d.hex!==undefined){devSel=d.hex;metricUser=false;tab='dev';calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
+  if(d.hex!==undefined){devOpen=d.hex;devFrom='cal';devY=window.scrollY;metricUser=false;tab='dev';calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
   /* Garmin (fra 15.17.0) */
   if(d.gon!==undefined){const g=gGet();g.on=true;save(KG,g);gMsg='';render();gSync();return}
   if(d.goff!==undefined){const g=gGet();g.on=false;save(KG,g);gMsg='';render();return}
@@ -1286,8 +1315,8 @@ document.addEventListener('click',ev=>{
   if(d.gsync!==undefined){gSync(true);return}
   if(d.msgx!==undefined){msgErr.splice(+d.msgx,1);msgDraw();return}
   if(d.setopen){setOpen=d.setopen;render();window.scrollTo({top:0});return}
-  if(d.setback!==undefined){setOpen=null;render();window.scrollTo({top:0});return}
-  if(d.tab){setOpen=null;if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
+  if(d.setback!==undefined||d.devback!==undefined){subClose();return}
+  if(d.tab){setOpen=devOpen=null;devView='ex';if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
   if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&isEx(e,it));
     const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const dlD0=isDeload(dt),vD=isMaint(dt),dlD=dlD0||vD||isTest(dt);if(dlD0){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(vD){const key=vKey(dt),o=key[0]==='d'?dl.vd:dl.vw,k=key.slice(2);if(o[k]==null){o[k]=vGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const rv=isTest(dt)?0:it.rir;if(rv!=null)v.rir=+rv;if(draft.plan)v.plan=clone(draft.plan);const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note;if(v.rir==null)delete ex.rir}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
@@ -1355,7 +1384,6 @@ document.addEventListener('change',ev=>{
   if(t.dataset.seg&&draft){draft.bwParts=draft.bwParts||{};draft.bwParts[t.dataset.seg]=+t.value;draft.bwShare=Math.round(SEG.reduce((a,[s2,,p])=>a+p*(draft.bwParts[s2]||0),0)*10)/10;persistDraft();render();return}
   if((t.id==='f-focus'||t.id==='f-goal')&&draft){draft[t.id==='f-focus'?'focus':'goal']=t.value;persistDraft();return}
   if(t.id==='f-rir'&&draft){draft.rir=t.value===''?undefined:+t.value;persistDraft();return}
-  if(t.id==='filter'){devSel=t.value;metricUser=false;renderHist();return}
 });
 
 /* ---------- backup ---------- */
