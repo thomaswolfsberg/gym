@@ -123,6 +123,8 @@ textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .alist{margin:0}.alist li{border-bottom:1px solid var(--line)}.alist li:last-child{border-bottom:0}
 .alist.box{background:var(--card);border-radius:8px;padding:0 14px}
 .sg2{display:grid;grid-template-columns:1fr 1fr}
+#gDayBox:empty{display:none}#gDayBox{font-size:13px;color:var(--mut);margin:-4px 0 12px}
+.gsw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
 .dhd{font-size:13px;font-weight:500;color:var(--mut);margin:16px 0 6px}.dhd.warn{color:var(--accT)}
 .arow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;background:none;border:0;padding:9px 0;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 .arow .meta,.arow .flag{display:block}
@@ -212,6 +214,7 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
   <section id="v-train">
     <div id="banner"></div>
     <div class="tbar"><select id="daySel" aria-label="Træningsdag"></select><div id="sesBox"></div></div>
+    <div id="gDayBox"></div>
     <div id="dlBox"></div>
     <div id="patBox"></div>
     <ul id="trainList"></ul>
@@ -375,7 +378,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.24.0',APP_DATE='18. dec. 2026';
+const APP_VERSION='15.25.0',APP_DATE='19. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -477,6 +480,7 @@ function renderTrain(){
   $('sesBox').innerHTML=rs?`<div class="sesbar"><span>Startet${rs.date===todayIso?'':' '+shortDate(rs.date)}<b>${clock(rs.start)}</b></span><button class="primary" type="button" data-sesend>Slut pas</button></div>`:dateSel()===todayIso?`<button class="ghost" type="button" data-sesstart>Start pas</button>`:'';
   const dlDay=isDeload(dateSel()),dlp=dlDay?dlPct(dateSel()):null;
   const vDay=isMaint(dateSel()),vp=vDay?vPct(dateSel()):0;
+  $('gDayBox').textContent=gOn()?gDayLine(dateSel()):'';
   $('dlBox').innerHTML=dlDay?`<div class="editbar"><div><b>Deload:</b> ${dlTxt(dlp)}</div></div>`:vDay?`<div class="editbar"><div><b>Vedligehold:</b> sæt −${vp} %</div></div>`:'';
   {const pt=lowPattern();$('patBox').innerHTML=(pt.on?`<div class="editbar"><div><b>Flere pas under forventning</b> – mulig utilstrækkelig restitution (${pt.txt}).</div></div>`:'')+(gOn()&&gdGet().bad?`<div class="editbar"><div>Garmin-nøglen blev afvist – lav en ny i Garmin Connect</div></div>`:'')}
   if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;
@@ -836,7 +840,11 @@ function renderAnalysis(){
   const pl=curPlan(),seen=new Set(),an=pl.days.flatMap(d=>d.items).filter(it=>!seen.has(exKey(it))&&seen.add(exKey(it))).map(it=>({it,a:analyze(it)})),pt=lowPattern(),S=AS();
   const injW=marks.some(m=>m.type==='inj'&&dayNum(m.date)>=dayNum(todayIso)-7*S.weeks),noReg=an.filter(x=>!(x.it.regions||[]).length).length;
   const other=[...new Set(entries.map(entKey))].filter(k=>!seen.has(k)).sort((a,b)=>keyName(a).localeCompare(keyName(b),'da'));
-  let h=`<div class="chips sg2">${[['ex','Øvelser'],['grp','Grupper']].map(([k,l])=>`<button type="button" data-dview="${k}" aria-pressed="${devView===k}">${l}</button>`).join('')}</div>`
+  if(devView==='gar'&&!gOn())devView='ex'; /* fra 15.25.0: "Søvn og HRV" kun, når Garmin er slået til */
+  const dvs=[['ex','Øvelser'],['grp','Grupper'],...(gOn()?[['gar','Søvn og HRV']]:[])];
+  const seg=`<div class="chips sg2"${dvs.length>2?' style="grid-template-columns:1fr 1fr 1.4fr"':''}>${dvs.map(([k,l])=>`<button type="button" data-dview="${k}" aria-pressed="${devView===k}">${l}</button>`).join('')}</div>`;
+  if(devView==='gar'){$('analysis').innerHTML=seg+gGraphHtml();gDraw();return}
+  let h=seg
     +(pt.on?`<p class="flag" style="margin:0 0 6px">Flere pas under forventning – mulig utilstrækkelig restitution (${pt.txt}).</p>`:'')
     +(injW&&noReg?`<p class="meta" style="margin:0 0 6px">${noReg} ${noReg===1?'øvelse har':'øvelser har'} ingen kropsregion og kan ikke kobles til skaden.</p>`:'');
   if(devView==='grp')h+=an.length?`<div class="chips" style="margin-bottom:8px">${Object.entries(GV).map(([k,l])=>`<button type="button" data-agv="${k}" aria-pressed="${agView===k}">${l}</button>`).join('')}</div>
@@ -1095,8 +1103,10 @@ function gApply(j){if(!j||typeof j!=='object')return;const gd=gdGet(),dage=obj(j
     const hj=h.status===200?gJson(h.svar):null,hs=hj&&hj.hrvSummary||null,hEmpty=h.status===204||(!!hj&&!(hs&&hs.lastNightAvg!=null));
     const sj=s.status===200?gJson(s.svar):null,sEmpty=s.status===204||(!!sj&&sj.sleepTimeSeconds==null);
     const n={};if(hs&&hs.lastNightAvg!=null){n.hrv=hs.lastNightAvg;if(hs.weeklyAvg!=null)n.hrv7=hs.weeklyAvg}
+    /* fra 15.25.0: Garmins baseline og status gemmes uændret (gbl, gst), så de kan vises senere; en færdig nat hentes aldrig igen */
+    if(hs&&hs.baseline!=null)n.gbl=hs.baseline;if(hs&&hs.status!=null)n.gst=hs.status;
     if(sj&&sj.sleepTimeSeconds!=null){n.sv=sj.sleepTimeSeconds;const sc=((sj.sleepScores||{}).overall||{}).value;if(sc!=null)n.sc=sc}
-    const pv=obj(gd.nat[d]),m={};['hrv','hrv7','sv','sc'].forEach(k=>{if(n[k]!=null)m[k]=n[k];else if(pv[k]!=null)m[k]=pv[k]}); /* tal fra en tidligere, delvis hentning bevares */
+    const pv=obj(gd.nat[d]),m={};['hrv','hrv7','sv','sc','gbl','gst'].forEach(k=>{if(n[k]!=null)m[k]=n[k];else if(pv[k]!=null)m[k]=pv[k]}); /* tal fra en tidligere, delvis hentning bevares */
     const hOk=m.hrv!=null||hEmpty,sOk=m.sv!=null||sEmpty,has=m.hrv!=null||m.sv!=null; /* en del, der fejlede, hentes igen */
     if(has&&hOk&&sOk)gd.nat[d]={s:'ok',...m};else if(has)gd.nat[d]={s:'wait',...m};else if(hEmpty&&sEmpty)gd.nat[d]={s:gOld(d)?'none':'wait'}});
   /* pas: kun når alle sider med aktiviteter og Body Battery er hentet uden fejl */
@@ -1140,6 +1150,47 @@ function gLine(d,norm){const gd=gdGet(),p=gd.pas[d]||{},q=gd.nat[d]||{},N=norm?g
   if(q.sv!=null)t.push(`søvn ${sv(q.sv)}`+(N.sv!=null?` (normalt ${sv(N.sv)})`:'')+(q.sc!=null?`, score ${q.sc}`+(N.sc!=null?` (normalt ${Math.round(N.sc)})`:''):''));
   if(t.length)return t.join(', ').replace(/^søvn/,'Søvn');return gFinal(gd.pas[d])||gFinal(gd.nat[d])?'ingen Garmin-data':'venter på Garmin'}
 const gPlanBroke=e=>{const it=itemOf(e);if(!it||isTest(e.date))return false;const pl=planOf(e,it);return!!pl&&!planHeld(e,pl)};
+/* ---------- Garmin: dagslinje under Træn og "Søvn og HRV" under Udvikling (fra 15.25.0) ----------
+   Natten, der slutter på datoen. Kun forklaring: ingen farver, ingen vurdering og ingen egen HRV-grænse (Garmins status og interval vises senere).
+   Søvn og søvnscore mod det normale niveau (median, mindst 14 nætter uden Syg – gNorm). */
+const gNoSt=q=>!q||q.gst==null||q.gst==='NONE';
+const gPer=()=>addDays(todayIso,-AS().weeks*7);
+function gDayLine(d){if(d<gPer()||d>todayIso)return'';const gd=gdGet(),q=gd.nat[d]||{},N=gNorm(d),t=[],sv=x=>durTxt(x*1000);
+  if(q.hrv!=null)t.push(`HRV ${q.hrv} (7 dage ${q.hrv7??'–'})`+(gNoSt(q)?' · Garmin: ingen status endnu':''));
+  if(q.sv!=null)t.push(`Søvn ${sv(q.sv)}`+(N.sv!=null?` (normalt ${sv(N.sv)})`:'')+(q.sc!=null?`, score ${q.sc}`+(N.sc!=null?` (normalt ${Math.round(N.sc)})`:''):''));
+  return`Natten til ${shortDate(d)}: `+(t.length?t.join(' · '):gFinal(gd.nat[d])?'ingen Garmin-data':'venter på Garmin')}
+let gMet='hrv',gSel=-1;
+const GMN={hrv:'HRV',sv:'Søvn',sc:'Søvnscore'};
+function gGraphHtml(){return`<div class="chips" style="margin-bottom:8px">${Object.entries(GMN).map(([k,l])=>`<button type="button" data-gmet="${k}" aria-pressed="${gMet===k}">${l}</button>`).join('')}</div>
+  <div class="sbox"><div class="fig" style="height:230px"><svg id="gChart" role="img" aria-label="Graf over ${GMN[gMet]}"></svg><div class="ctip" id="gTip" hidden></div></div><p class="mnote" id="gNote"></p></div>`}
+const gRO=new ResizeObserver(()=>gDraw(true));
+function gDraw(keep){const svg=$('gChart');if(!svg)return;if(!keep){gRO.disconnect();gRO.observe(svg)}const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const gd=gdGet(),a=gPer(),t0=dayNum(a),t1=dayNum(todayIso),N=gNorm(todayIso),ds=[];for(let x=a;x<=todayIso;x=addDays(x,1))ds.push(x);
+  const val=q=>!q?null:gMet==='hrv'?q.hrv:gMet==='sv'?(q.sv!=null?q.sv/3600:null):q.sc;
+  const P=ds.map(d=>({d,t:dayNum(d),v:val(gd.nat[d]),w:gMet==='hrv'&&gd.nat[d]?gd.nat[d].hrv7:null})).filter(o=>o.v!=null||o.w!=null),pts=P.filter(o=>o.v!=null);
+  const nv=gMet==='sv'?(N.sv!=null?N.sv/3600:null):gMet==='sc'?N.sc:null,fmV=v=>gMet==='sv'?fmtKg(Math.round(v*10)/10):String(Math.round(v));
+  const L=40,R=10,T=10,B=48,yb=H-B,dw=(W-L-R)/Math.max(1,t1-t0),x=t=>L+(t-t0)*dw;
+  const all=[...P.flatMap(o=>[o.v,o.w]),nv].filter(v=>v!=null);
+  $('gNote').innerHTML=(gMet==='hrv'?'Punkter: nattens HRV (ms). Linje: 7-dages gennemsnit.'+(ds.every(d=>gNoSt(gd.nat[d]))?' Garmin: ingen status endnu.':''):gMet==='sv'?'Søvnens længde i timer. ':'Garmins søvnscore. ')
+    +(gMet!=='hrv'?(nv!=null?'Stiplet linje: dit normale niveau (median af nætterne uden Syg).':'Det normale niveau vises, når der er mindst 14 nætter.'):'')
+    +`<br><i class="gsw" style="background:${INT.deload[1]};opacity:.35"></i>Let / deload · streger under grafen: Syg og ↓`+(pts.length?'':'<br>Ingen Garmin-tal i perioden endnu.');
+  let mn=all.length?Math.min(...all):0,mx=all.length?Math.max(...all):1;const tv=mn===mx?[mn]:[mn,(mn+mx)/2,mx];if(mn===mx){mn-=1;mx+=1}const pd=(mx-mn)*.08;mn-=pd;mx+=pd;
+  const y=v=>T+(mx-v)*(yb-T)/(mx-mn);
+  let h=ds.filter(isDeload).map(d=>`<rect x="${x(dayNum(d))-dw/2}" y="${T}" width="${dw}" height="${yb-T}" fill="${INT.deload[1]}" opacity=".18"/>`).join('');
+  if(all.length)h+=tv.map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmV(v)}</text>`).join('');
+  h+=`<text class="ax" x="${L}" y="${yb+14}">${shortDate(a)}</text><text class="ax" x="${W-R}" y="${yb+14}" text-anchor="end">${shortDate(todayIso)}</text>`;
+  h+=`<text class="ax" x="${L-6}" y="${yb+29}" text-anchor="end">Syg</text><text class="ax" x="${L-6}" y="${yb+43}" text-anchor="end">↓</text>`;
+  ds.forEach(d=>{const cx=x(dayNum(d)),w=Math.max(2,dw-1);if(sickOn(d))h+=`<rect x="${cx-w/2}" y="${yb+21}" width="${w}" height="9" rx="1" fill="var(--ink)"/>`;if(low[d]!=null)h+=`<rect x="${cx-w/2}" y="${yb+35}" width="${w}" height="9" rx="1" fill="var(--ink)"/>`});
+  if(nv!=null)h+=`<line class="tl" x1="${L}" x2="${W-R}" y1="${y(nv)}" y2="${y(nv)}"/>`;
+  const W7=P.filter(o=>o.w!=null);if(W7.length>1)h+=`<polyline class="ln" points="${W7.map(o=>x(o.t)+','+y(o.w)).join(' ')}"/>`;
+  h+=pts.map(o=>`<circle class="pt" cx="${x(o.t)}" cy="${y(o.v)}" r="3.5"><title>${shortDate(o.d)}</title></circle>`).join('');
+  svg.innerHTML=h;svg._p=pts;svg._xy=pts.map(o=>[x(o.t),y(o.v)]);
+  const tip=$('gTip'),q=pts[gSel];if(!q){tip.hidden=true;return}
+  const n=gd.nat[q.d],tx=[shortDate(q.d)+': '+(gMet==='hrv'?`HRV ${n.hrv} · 7 dage ${n.hrv7??'–'}`:gMet==='sv'?'søvn '+durTxt(n.sv*1000):'score '+n.sc)];
+  if(isDeload(q.d))tx.push('Deload');if(sickOn(q.d))tx.push('Syg');if(low[q.d]!=null)tx.push('↓');
+  tip.textContent=tx.join(' · ');tip.hidden=false;const tw=tip.offsetWidth,[px,py]=svg._xy[gSel];tip.style.left=Math.max(tw/2,Math.min(W-tw/2,px))+'px';tip.style.top=py+'px';tip.classList.toggle('below',py<40)}
+document.addEventListener('click',ev=>{const svg=ev.target.closest&&ev.target.closest('#gChart');if(!svg||!svg._xy)return;const r=svg.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top;let bi=-1,bd=30;
+  svg._xy.forEach(([cx,cy],i)=>{const dd=Math.hypot(cx-mx,cy-my);if(dd<bd){bd=dd;bi=i}});gSel=bi===gSel?-1:bi;gDraw(true)});
 function gStatusTxt(){const gd=gdGet();if(gd.bad)return'Nøglen blev afvist af Garmin.';if(gRun)return'Henter Garmin-tal …';const n=Object.values(gd.pas).filter(p=>p.s==='ok').length;
   return(gd.msg?gd.msg+' ':'')+`Garmin-tal hentet for ${n} pas`+(gd.ok?`, senest ${shortDate(iso(new Date(gd.ok)))} kl. ${clock(gd.ok)}`:'')+'.'}
 
@@ -1295,7 +1346,8 @@ document.addEventListener('click',ev=>{
   if(d.order&&draft){draft.order=d.order;persistDraft();render();return}
   if(d.metric){metric=d.metric;metricUser=true;render();return}
   if(d.aex!==undefined){devOpen=d.aex;devFrom='dev';devY=window.scrollY;metricUser=false;render();window.scrollTo({top:0});return}
-  if(d.dview){devView=d.dview;render();return}
+  if(d.dview){devView=d.dview;gSel=-1;render();return}
+  if(d.gmet){gMet=d.gmet;gSel=-1;render();return}
   if(d.copyai!==undefined){const txt=aiSummary(),fb=()=>{const ta=$('aiText');ta.value=txt;ta.hidden=false;ta.focus();ta.select();say('Kunne ikke kopiere automatisk. Markér teksten i feltet og kopiér den.',1,'kopi')};
     try{navigator.clipboard.writeText(txt).then(()=>{say('Kopieret. Sæt teksten ind i en chat i dit Gym App-projekt i Claude.',0,'kopi')},fb)}catch(e){fb()}return}
   if(d.bwsave!==undefined){const kg=num($('bwkg').value),dt=$('bwdate').value||todayIso;if(!(kg>0)){$('bwkg').focus();return}const ex=bw.find(x=>x.date===dt);if(ex)ex.kg=kg;else bw.push({id:uid(),date:dt,kg});saveP();say(`Kropsvægt ${fmtKg(kg)} kg gemt for ${shortDate(dt)}.`.replace('..','.'));render();return}
