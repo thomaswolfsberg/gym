@@ -390,7 +390,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.26.0',APP_DATE='20. dec. 2026';
+const APP_VERSION='15.26.1',APP_DATE='21. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -1302,11 +1302,13 @@ document.addEventListener('click',ev=>{
     if(rds.length){const n=rpl.days.length,si=Math.max(0,rpl.days.findIndex(x=>x.id===f.rd)),rot=uid(),now=Date.now();for(let i=cal.length-1;i>=0;i--)if(rds.includes(cal[i].date))cal.splice(i,1);
       rds.forEach((x,i)=>cal.push({id:uid(),date:x,planId:rpl.id,dayId:rpl.days[(si+i)%n].id,ts:now,rot}));if(rds.includes(dateSel()))applyPlanFor(dateSel());msg.push(`${rpl.name} lagt ind som rotation på ${rds.length} ${rds.length===1?'dag':'dage'} (${shortDate(rds[0])} – ${shortDate(rds[rds.length-1])}).`)}
     saveP();say(msg.join(' '));perForm=null;render();return}
-  if(d.calrest){const c=cal.find(x=>x.id===d.calrest);if(!c||!c.rot)return;const mv=cal.filter(x=>x.rot===c.rot&&x.date>=c.date),ds0=mv.map(x=>x.date);
-    /* fra 15.16.1: hensigten (også ugens) rykker med fra hviledagen til (den nye) sidste træningsdag i rotationen – hver dag får den hensigt, dagen før havde, som egen hensigt; deload- og vedligeholdsprocenter følger med; hviledagen får 💤 Fridag */
-    const last=ds0.reduce((a,x)=>x>a?x:a,c.date),nw=[];for(let x=c.date;x<=addDays(last,1);x=addDays(x,1)){const y=addDays(x,-1),v=intentOn(y);nw.push([x,v,v==='deload'?dlPct(y):null,v==='maint'?vPct(y):null])}
-    nw.forEach(([x,v,p,q])=>{di[x]=v||'none';if(p)dl.d[x]={...p};if(q!=null)dl.vd[x]=q});if(nw.some(a=>a[2]||a[3]!=null))saveDL();addMark(c.date,'rest');
-    mv.forEach(x=>{x.date=addDays(x.date,1)});saveP();if(ds0.includes(dateSel())||mv.some(x=>x.date===dateSel()))applyPlanFor(dateSel());say(`Hviledag indsat den ${shortDate(addDays(c.date,-1))} – ${mv.length} ${mv.length===1?'træningsdag er':'træningsdage er'} rykket én dag frem.`);render();return}
+  if(d.calrest){const c=cal.find(x=>x.id===d.calrest);if(!c||!c.rot)return;const d0=c.date;
+    /* fra 15.26.1: alle planlagte dage fra hviledagen og frem rykker én dag frem (alle rotationer, enkeltdage og gentagelser), og det gør Fridag-markeringerne fra hviledagen og frem også */
+    const mv=cal.filter(x=>x.date>=d0),ds0=mv.map(x=>x.date),fr=marks.filter(m=>m.type==='rest'&&m.date>=d0);
+    /* hensigten (også ugens) rykker med til og med dagen efter den sidste planlagte dag, Fridag eller egen hensigt – hver dag får den hensigt, dagen før havde, som egen hensigt; deload- og vedligeholdsprocenter følger med (fra 15.16.1). Fra 15.26.1 får hviledagen hensigten "Ingen" og 💤 Fridag */
+    const last=[...ds0,...fr.map(m=>m.date),...Object.keys(di).filter(x=>x>=d0)].reduce((a,x)=>x>a?x:a,d0),nw=[];for(let x=addDays(d0,1);x<=addDays(last,1);x=addDays(x,1)){const y=addDays(x,-1),v=intentOn(y);nw.push([x,v,v==='deload'?dlPct(y):null,v==='maint'?vPct(y):null])}
+    di[d0]='none';nw.forEach(([x,v,p,q])=>{di[x]=v||'none';if(p)dl.d[x]={...p};if(q!=null)dl.vd[x]=q});if(nw.some(a=>a[2]||a[3]!=null))saveDL();
+    mv.forEach(x=>{x.date=addDays(x.date,1)});fr.forEach(m=>{m.date=addDays(m.date,1)});addMark(d0,'rest');saveP();if(ds0.includes(dateSel())||mv.some(x=>x.date===dateSel()))applyPlanFor(dateSel());say(`Hviledag indsat den ${shortDate(addDays(c.date,-1))} – ${mv.length} ${mv.length===1?'træningsdag er':'træningsdage er'} rykket én dag frem.`);render();return}
   if(d.cald){calSel=d.cald;perForm=null;calForm=false;calMoveId=null;calWk=null;markForm=false;render();return}
   /* hensigt og markeringer */
   if(d.calwk){perForm=null;calWk=b.classList.contains('wkb')&&calWk===d.calwk?null:d.calwk;calForm=false;calMoveId=null;markForm=false;render();return}
