@@ -71,6 +71,10 @@ textarea{width:100%;min-height:72px;font:16px/1.4 Archivo,sans-serif;border:0;ba
 textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .fnote{font-style:italic;color:var(--mut);font-size:13px}
 .head>span:not(.tick){grid-column:2}
+/* Program (fra 15.28.0): kort som under Træn, men uden flueben */
+.head.nt{grid-template-columns:minmax(0,1fr)}.head.nt>span{grid-column:1}
+.pline{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin:-10px 0 4px}
+.plink{flex:none;margin-left:auto;min-height:44px;padding:0 2px;border:0;background:none;color:var(--ink);font:500 14px Archivo,sans-serif;text-decoration:underline;text-decoration-color:var(--mut);text-decoration-thickness:1px;text-underline-offset:4px;cursor:pointer}
 .dnote{font-size:13px;margin-top:2px}
 .addnote{align-self:start}
 .crow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}.ctools{display:flex;flex-direction:column;gap:6px;padding:6px 6px 6px 0}
@@ -85,17 +89,11 @@ textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .meta{color:var(--mut);font-size:13px}
 .ed{border-top:1px solid var(--line);padding:14px;display:grid;gap:12px}
 .card>.ed:first-child{border-top:0}
-.prog{background:var(--card);border-radius:8px;padding:12px 14px 14px;margin-top:14px}
-.prog:first-child{margin-top:4px}
 .ptop{display:flex;gap:8px;align-items:center}
 .ptop .ghost{flex:none}
 .ptop input{font-weight:600;font-size:16px}
-.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.item .tools{display:flex;gap:4px;align-items:center}
 .ib{min-width:42px;min-height:42px;border:0;background:var(--field);color:var(--ink);border-radius:5px;font:500 14px Archivo,sans-serif;cursor:pointer;padding:0 10px}
 .ib:disabled{opacity:.3}
-.move{min-height:40px;font-size:14px;margin-top:6px;padding:6px 10px}
-.item .ed{grid-column:1/-1;border-top:0;padding:8px 0 10px}
 .e{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .empty{color:var(--mut);padding:14px 0}
 #status{position:fixed;z-index:6;left:0;right:0;bottom:calc(var(--barH) + 8px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;padding:0 max(4vw,14px);display:grid;gap:6px;pointer-events:none}
@@ -150,7 +148,6 @@ textarea:focus-visible{outline:2px solid var(--accT);outline-offset:2px}
 .dlg.dlg3 .dlgbox .row button{flex:1 1 100%}
 .grip{touch-action:pan-y;cursor:grab;min-width:44px;min-height:44px;display:grid;place-items:center;color:var(--mut);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .drag-ghost{position:fixed;z-index:20;pointer-events:none;margin:0;list-style:none;background:var(--card);border-radius:8px;box-shadow:0 14px 36px rgba(0,0,0,.45);transform:scale(1.02);opacity:.97}
-.drag-ghost.item{padding:10px 12px;border:0}
 .drag-ghost .ed{display:none}.drag-ghost .grip{color:var(--ink)}
 li.drag-ph{border:1px dashed var(--mut)!important;border-radius:8px;background:none!important}
 li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
@@ -390,7 +387,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.27.0',APP_DATE='21. dec. 2026';
+const APP_VERSION='15.28.0',APP_DATE='23. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -529,6 +526,11 @@ function renderTrain(){
 
 /* ---------- Program ---------- */
 const dayById=id=>id===BANK?bankDay():ED().find(p=>p.id===id);
+/* fra 15.28.0: dayEdit = dagen, hvor "Ret dag" er foldet ud. draft0 = øvelsen, som den så ud, da den blev åbnet; er der ændringer, der ikke er gemt,
+   spørges der, før kortet lukkes, en anden øvelse åbnes, eller øvelsen flyttes (hele kortet er nu en knap) */
+let dayEdit=null,draft0='';
+const draftStr=()=>JSON.stringify(draft,(k,v)=>k[0]==='_'?undefined:v);
+const progLeave=fn=>{const it=editItem&&draft&&draftStr()!==draft0&&findItem(editItem).it;if(it)askConfirm(`Du har ændringer i "${it.name}", der ikke er gemt. Vil du fortsætte uden at gemme dem?`,fn);else fn()};
 function renderProg(){
   if(planView){renderPlans();return}
   if(pActive!==BANK&&!ED().find(p=>p.id===pActive))pActive=ED()[0]?.id||null;
@@ -536,19 +538,20 @@ function renderProg(){
   const targets=p?[...ED().filter(q=>q.id!==p.id),...(isBank?[]:[bankDay()])]:[];
   const notAct=editPlan!==activePlan;
   $('progs').innerHTML=(notAct?`<div class="editbar"><div>Du redigerer <b>${esc(edPlan().name)}</b> – ikke aktivt</div><div class="row"><button class="primary" type="button" data-plact="${editPlan}">Aktivér</button><button class="ghost" type="button" data-edback>Tilbage til ${esc(curPlan().name)}</button><button class="ghost" type="button" data-planview>Programbank</button></div></div>`
-  :`<div class="planbar"><div><span class="meta">Aktivt program</span><div class="pname">${esc(curPlan().name)}</div></div><button class="ghost" type="button" data-planview>Programbank</button></div>`)+`
-  <div class="chips">${ED().map(q=>`<button type="button" data-pprog="${q.id}" aria-pressed="${q.id===pActive}">${esc(q.name)}</button>`).join('')}<button type="button" class="bankchip" data-pprog="${BANK}" aria-pressed="${isBank}">Øvelsesbank${bank.length?' ('+bank.length+')':''}</button></div>`
-  +(!p?'<p class="empty">Start med at oprette en dag, f.eks. "Dag A" eller "Ben".</p>':`<div class="prog">
-    ${isBank?`<h2 style="margin:2px 0 4px">Øvelsesbank</h2><p class="meta" style="margin:0 0 6px">Øvelser du ikke træner lige nu, planlægger at lave, eller kun laver en gang imellem. Flyt dem ind på en dag med <b>Flyt til …</b>.</p>`
-    :`<div class="ptop"><input aria-label="Navn på dag" data-pname="${p.id}" value="${esc(p.name)}">
+  :'')+`
+  <div class="tbar"><select id="progSel" aria-label="Dag i programmet">${p?'':'<option value="" selected disabled>Vælg dag</option>'}${ED().map(q=>`<option value="${q.id}" ${q.id===pActive?'selected':''}>${esc(q.name)}</option>`).join('')}<option value="${BANK}" ${isBank?'selected':''}>Øvelsesbank${bank.length?' ('+bank.length+')':''}</option></select>${notAct?'':'<button class="ghost" type="button" data-planview>Programbank</button>'}</div>`
+  +(!notAct||(p&&!isBank)?`<div class="pline">${notAct?'':`<span class="meta">Aktivt program: ${esc(curPlan().name)}</span>`}${p&&!isBank?`<button class="plink" type="button" data-dayedit="${p.id}" aria-expanded="${dayEdit===p.id}">Ret dag</button>`:''}</div>`:'')
+  +(p&&!isBank&&dayEdit===p.id?`<div class="editbar"><div class="ptop"><input aria-label="Navn på dag" data-pname="${p.id}" value="${esc(p.name)}">
       <button class="ib" type="button" data-pup="${p.id}" ${pi===0?'disabled':''} aria-label="Flyt dag op">↑</button>
-      <button class="ghost ${sure===p.id?'sure':''}" type="button" data-pdel="${p.id}">${sure===p.id?'Slet?':'Slet'}</button></div>`}
-    <ul>${p.items.length?p.items.map((it,i)=>`<li class="item" data-id="${it.id}"><div><div class="name">${esc(it.name)}</div>${it.note?`<div class="fnote">${esc(it.note)}</div>`:''}${thumbs(it.photos)}${nums(it)}${pzCard(it,(it.sets||[]).length)?` <span class="meta">· ${pzCard(it,(it.sets||[]).length)}</span>`:''}
-      ${targets.length?`<select class="move" data-move="${it.id}" aria-label="Flyt til"><option value="">Flyt til …</option>${targets.map(q=>`<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select>`:''}</div>
-      <div class="tools"><button class="ib" type="button" data-edit="${it.id}">Ret</button><span class="grip" data-grip="${it.id}" role="button" aria-label="Træk for at flytte"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 1h18M1 7h18M1 13h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></div>
-      ${editItem===it.id?`<div class="ed">${nameField('p-name','')}${editor('prog')}${noteField('note','Fast note','Tilføj fast note')}${photoField()}<div class="row"><button class="primary" type="button" data-saveitem="${it.id}">Gem</button><button class="ghost" type="button" data-close>Annullér</button><button class="ghost ${sure===it.id?'sure':''}" type="button" data-delitem="${it.id}">${sure===it.id?'Slet?':'Slet'}</button></div></div>`:''}
+      <button class="ghost ${sure===p.id?'sure':''}" type="button" data-pdel="${p.id}">${sure===p.id?'Slet?':'Slet'}</button></div><div class="meta">Dag ${pi+1} af ${ED().length} i programmet</div></div>`:'')
+  +(!p?'<p class="empty">Start med at oprette en dag, f.eks. "Dag A" eller "Ben".</p>':`${isBank?`<p class="meta" style="margin:0 0 10px">Øvelser du ikke træner lige nu, planlægger at lave, eller kun laver en gang imellem. Tryk på en øvelse, og flyt den ind på en dag med <b>Flyt til …</b>.</p>`:''}
+    <ul>${p.items.length?p.items.map((it,i)=>`<li class="card" data-id="${it.id}"><div class="crow"><button type="button" class="head nt" data-edit="${it.id}" aria-expanded="${editItem===it.id}">
+      <span class="name">${esc(it.name)}</span>${it.note?`<span class="fnote">${esc(it.note)}</span>`:''}<span>${nums(it)}</span>${pzCard(it,(it.sets||[]).length)?`<span class="meta">${pzCard(it,(it.sets||[]).length)}</span>`:''}</button>
+      <div class="ctools"><span class="grip" data-grip="${it.id}" role="button" aria-label="Træk for at flytte"><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 1h18M1 7h18M1 13h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></div></div>
+      ${(it.photos||[]).some(id=>photoCache[id])?`<div style="padding:0 14px 12px">${thumbs(it.photos)}</div>`:''}
+      ${editItem===it.id?`<div class="ed">${targets.length?`<select data-move="${it.id}" aria-label="Flyt til"><option value="">Flyt til …</option>${targets.map(q=>`<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select>`:''}${nameField('p-name','')}${editor('prog')}${noteField('note','Fast note','Tilføj fast note')}${photoField()}<div class="row"><button class="primary" type="button" data-saveitem="${it.id}">Gem</button><button class="ghost" type="button" data-close>Annullér</button><button class="ghost ${sure===it.id?'sure':''}" type="button" data-delitem="${it.id}">${sure===it.id?'Slet?':'Slet'}</button></div></div>`:''}
     </li>`).join(''):`<li class="empty">${isBank?'Banken er tom.':'Ingen øvelser på denne dag endnu.'}</li>`}</ul>
-    <button class="ghost add" type="button" data-additem="${p.id}">+ Tilføj øvelse${isBank?' til banken':''}</button></div>`)
+    <button class="ghost add" type="button" data-additem="${p.id}">+ Tilføj øvelse${isBank?' til banken':''}</button>`)
   +`<button class="ghost add" type="button" data-newprog>+ Ny dag</button>`;
 }
 function renderPlans(){
@@ -1397,7 +1400,7 @@ document.addEventListener('click',ev=>{
   if(d.msgx!==undefined){msgErr.splice(+d.msgx,1);msgDraw();return}
   if(d.setopen){setOpen=d.setopen;render();window.scrollTo({top:0});return}
   if(d.setback!==undefined||d.devback!==undefined){subClose();return}
-  if(d.tab){setOpen=devOpen=null;devView='ex';if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
+  if(d.tab){setOpen=devOpen=null;devView='ex';if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=dayEdit=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
   if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&isEx(e,it));
     const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const iv=ex?enInt(ex):itInt(it,dt),dlD0=iv==='deload',vD=iv==='maint'&&isMaint(dt),dlD=dlD0||iv==='maint'||iv==='test';if(!ex)Object.assign(v,uFields(it,dt));if(dlD0){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(vD){const key=vKey(dt),o=key[0]==='d'?dl.vd:dl.vw,k=key.slice(2);if(o[k]==null){o[k]=vGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const rv=iv==='test'?0:it.rir;if(rv!=null)v.rir=+rv;if(draft.plan)v.plan=clone(draft.plan);const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note;if(v.rir==null)delete ex.rir}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
@@ -1415,7 +1418,7 @@ document.addEventListener('click',ev=>{
   if(d.delentry){const e=entries.find(x=>x.id===d.delentry);askConfirm(`Er du sikker på, at du vil slette "${exName(e)}" fra i dag?`,()=>{entries=entries.filter(x=>x.id!==d.delentry);saveE();render()});return}
   if(d.close!==undefined){if(tab==='train')clearDraft();if(tab==='prog')clearSel();open=editItem=draft=null;render();return}
   /* Program */
-  if(d.planview!==undefined){planView=true;newPlanForm=false;editItem=draft=null;render();return}
+  if(d.planview!==undefined){planView=true;newPlanForm=false;editItem=draft=dayEdit=null;render();return}
   if(d.planback!==undefined){planView=false;render();return}
   if(d.plact){activatePlan(d.plact);planView=false;say(`${curPlan().name} er nu dit aktive program.`);render();return}
   if(d.plcopy){const i=plans.findIndex(p=>p.id===d.plcopy),c=clone(plans[i]);c.id=uid();c.name='Kopi af '+plans[i].name;c.days.forEach(x=>{x.id=uid();x.items.forEach(y=>{y.ex=exKey(y);y.id=uid()})});plans.splice(i+1,0,c);saveP();render();return}
@@ -1425,13 +1428,13 @@ document.addEventListener('click',ev=>{
   if(d.plcreate!==undefined){const p={id:uid(),name:$('newplan').value.trim()||'Nyt program',days:[]};plans.push(p);saveP();newPlanForm=false;planView=false;editPlan=p.id;pActive=null;editItem=draft=null;say(`${p.name} er oprettet. Byg det her – det bliver først aktivt, når du trykker Aktivér.`);render();return}
   if(d.pledit){editPlan=d.pledit;planView=false;pActive=null;editItem=draft=null;render();return}
   if(d.edback!==undefined){editPlan=activePlan;pActive=null;editItem=draft=null;render();return}
-  if(d.newprog!==undefined){const p={id:uid(),name:'Dag '+String.fromCharCode(65+ED().length%26),items:[]};ED().push(p);saveP();pActive=p.id;save(KPA,pActive);editItem=draft=null;render();const i=document.querySelector(`[data-pname="${p.id}"]`);i.focus();i.select();return}
+  if(d.newprog!==undefined){const p={id:uid(),name:'Dag '+String.fromCharCode(65+ED().length%26),items:[]};ED().push(p);saveP();pActive=dayEdit=p.id;save(KPA,pActive);editItem=draft=null;render();const i=document.querySelector(`[data-pname="${p.id}"]`);i.focus();i.select();return}
   if(d.pup){const a=ED(),i=a.findIndex(p=>p.id===d.pup);if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];saveP()}render();return}
-  if(d.pprog){pActive=d.pprog;save(KPA,pActive);editItem=draft=null;render();return}
-  if(d.pdel){const a=ED(),day=a.find(p=>p.id===d.pdel);askConfirm(`Er du sikker på, at du vil slette dagen "${day.name}"?`+(day.items.length?(day.items.length===1?' Øvelsen på dagen bliver også slettet.':` De ${day.items.length} øvelser på dagen bliver også slettet.`)+' Din historik bliver ikke slettet.':''),()=>{a.splice(a.indexOf(day),1);saveP();render()});return}
-  if(d.additem){const it={id:uid(),name:'Ny øvelse',sets:[{kg:null,reps:null}],pause:90};dayById(d.additem).items.push(it);saveP();editItem=it.id;draft=clone(it);render();$('p-name').focus();$('p-name').select();return}
+  if(d.dayedit){dayEdit=dayEdit===d.dayedit?null:d.dayedit;render();return}
+  if(d.pdel){const a=ED(),day=a.find(p=>p.id===d.pdel);askConfirm(`Er du sikker på, at du vil slette dagen "${day.name}"?`+(day.items.length?(day.items.length===1?' Øvelsen på dagen bliver også slettet.':` De ${day.items.length} øvelser på dagen bliver også slettet.`)+' Din historik bliver ikke slettet.':''),()=>{a.splice(a.indexOf(day),1);dayEdit=null;saveP();render()});return}
+  if(d.additem){const it={id:uid(),name:'Ny øvelse',sets:[{kg:null,reps:null}],pause:90};dayById(d.additem).items.push(it);saveP();editItem=it.id;draft=clone(it);draft0=draftStr();render();$('p-name').focus();$('p-name').select();return}
   if(d.up||d.down){const{p,i}=findItem(d.up||d.down),j=d.up?i-1:i+1;if(p&&j>=0&&j<p.items.length){[p.items[i],p.items[j]]=[p.items[j],p.items[i]];saveP()}render();return}
-  if(d.edit){editItem=editItem===d.edit?null:d.edit;draft=editItem?clone(findItem(editItem).it):null;if(draft&&!draft.order)draft.order='side';render();return}
+  if(d.edit){progLeave(()=>{editItem=editItem===d.edit?null:d.edit;draft=editItem?clone(findItem(editItem).it):null;if(draft&&!draft.order)draft.order='side';draft0=draftStr();render()});return}
   /* fra 15.12.1: Gem og Annullér i redigeringen under Program fjerner fokus fra felterne og rydder en eventuel tekstmarkering */
   if(d.saveitem){const{it}=findItem(d.saveitem);const n=draft.name.trim();if(!n){$('p-name').focus();return}const fn=(draft.note||'').trim();if(fn)it.note=fn;else delete it.note;if((draft.photos||[]).length)it.photos=clone(draft.photos);else delete it.photos;Object.assign(it,{name:n,sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni,pauseSide:draft.pauseSide??180,order:draft.order||'side',focus:draft.focus&&draft.focus!=='auto'?draft.focus:undefined,goal:GOAL[draft.goal]?draft.goal:undefined,unit:draft.unit==='sec'?'sec':undefined,bwShare:+draft.bwShare>0?+draft.bwShare:undefined,bwPreset:+draft.bwShare>0?draft.bwPreset:undefined,bwParts:+draft.bwShare>0&&draft.bwPreset==='custom'?clone(draft.bwParts||{}):undefined,regions:(draft.regions||[]).length?clone(draft.regions):undefined,groups:(draft.groups||[]).length?clone(draft.groups):undefined,wl:(draft.wl||[]).length?clone(draft.wl):undefined,rir:draft.rir!=null&&draft.rir!==''?+draft.rir:undefined});['focus','goal','unit','bwShare','bwPreset','bwParts','regions','groups','wl','rir'].forEach(k=>{if(it[k]===undefined)delete it[k]});saveP();editItem=null;clearSel();render();return}
   if(d.delitem){const{it}=findItem(d.delitem);const rm=()=>{const{p,i}=findItem(d.delitem);if(p){p.items.splice(i,1);saveP()}editItem=draft=null;render()};
@@ -1444,7 +1447,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;
-  if(t.dataset.pname){const p=ED().find(x=>x.id===t.dataset.pname);p.name=t.value.trim()||p.name;saveP();render();return}
+  if(t.dataset.pname){const p=ED().find(x=>x.id===t.dataset.pname);p.name=t.value.trim()||p.name;saveP();t.value=p.name;const o=$('progSel').selectedOptions[0];if(o)o.textContent=p.name;return}/* siden tegnes ikke om, så et tryk på "Ret dag", ↑ eller Slet lige efter ikke går tabt */
   if(t.dataset.aset){aset[t.dataset.aset]=num(t.value);saveAS();render();return}
   if(t.dataset.pre&&t.dataset.pref){dl.pre=obj(dl.pre);const p=dlPre(t.dataset.pre);p[t.dataset.pref]=num(t.value);dl.pre[t.dataset.pre]=dlClean(p);saveDL();render();return}
   if(t.dataset.perd&&perForm){perForm[t.dataset.perd]=t.value;render();return}
@@ -1455,8 +1458,9 @@ document.addEventListener('change',ev=>{
   if(t.dataset.vp!==undefined&&t.dataset.vkey){const key=t.dataset.vkey,o=key[0]==='d'?dl.vd:dl.vw;o[key.slice(2)]=vClean(num(t.value));dl.vlast=o[key.slice(2)];saveDL();render();return}
   if(t.dataset.dlp&&t.dataset.dlkey){const key=t.dataset.dlkey,o=(key[0]==='d'?dl.d:dl.w),k=key.slice(2),p=dlGet(key);p[t.dataset.dlp]=num(t.value);o[k]=dlClean(p);dl.last={...o[k]};saveDL();render();return}
   if(t.dataset.plname){const p=plans.find(x=>x.id===t.dataset.plname);p.name=t.value.trim()||p.name;saveP();render();return}
-  if(t.dataset.move&&t.value){const{p,i}=findItem(t.dataset.move);const[it]=p.items.splice(i,1);const to=dayById(t.value);to.items.push(it);saveP();
-    say(`${it.name} er flyttet til ${to.name}.`);render();return}
+  if(t.dataset.move&&t.value){const id=t.dataset.move,til=t.value;t.value='';progLeave(()=>{const{p,i}=findItem(id);const[it]=p.items.splice(i,1);const to=dayById(til);to.items.push(it);saveP();
+    editItem=draft=null;say(`${it.name} er flyttet til ${to.name}.`);render()});return}
+  if(t.id==='progSel'){pActive=t.value;save(KPA,pActive);editItem=draft=dayEdit=null;render();return}
   if(t.id==='daySel'){active=t.value;save(KA,active);planBanner=null;open=draft=null;restoreDraft();render();return}
   if(t.id==='date'){open=draft=null;applyPlanFor(dateSel());restoreDraft();render();return}
   if(t.id==='calday'){calDay=t.value;return}
