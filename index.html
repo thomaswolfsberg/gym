@@ -409,9 +409,9 @@ async function shrink(file){const url=URL.createObjectURL(file);try{const img=aw
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.75)}finally{URL.revokeObjectURL(url)}}
 const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<div class="thumbs">${ids.map(id=>`<button type="button" class="thumb" data-photo="${id}" data-set="${ids.join(',')}"><img src="${photoCache[id]}" alt="Foto af set up"></button>`).join('')}</div>`:''};
 let viewSet=[],viewIdx=0;
-function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
+function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false;subSync()}
 
-const APP_VERSION='15.31.0',APP_DATE='23. dec. 2026';
+const APP_VERSION='15.31.1',APP_DATE='23. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -427,7 +427,7 @@ $('date').addEventListener('click',ev=>{if(ev.pointerType==='mouse')try{$('date'
 const dlSig=(date,v)=>v==='deload'?JSON.stringify(dlPct(date)):v==='maint'?'v'+uPct(date):'';
 /* deload-kladde kasseres også, når øvelsens kendte vægte ændres (fra 15.16.0) */
 const draftSig=(date,o)=>{const it=findItem(o).it,v=itInt(it,date),ws=it&&v==='deload'?knownW(it,date).join(','):'';return dlSig(date,v)+(ws?'|'+ws:'')};
-const persistDraft=()=>{if(tab==='train'&&open&&draft)save(KD,{open,draft,date:dateSel(),prog:active,dl:draftSig(dateSel(),open)})};
+const persistDraft=()=>{if(tab==='train'&&open&&draft)save(KD,{open,draft,date:dateSel(),prog:active,dl:draftSig(dateSel(),open)});subSync()};
 const clearDraft=()=>{try{localStorage.removeItem(KD)}catch(e){}};
 function restoreDraft(){if(open)return;if(!programs.find(p=>p.id===active))active=programs[0]?.id||null;const s=load(KD,null);if(!s||!s.draft||s.date!==dateSel()||s.prog!==active)return;if((s.dl||'')!==draftSig(s.date,s.open)){clearDraft();return}if(s.open==='extra'||s.open==='new'||findItem(s.open).it){open=s.open;draft=s.draft}}
 
@@ -1032,22 +1032,38 @@ function renderHist(){
   $('hist').innerHTML=`<button type="button" class="hfold" data-histf aria-expanded="${histOpen}"><span>Historik · ${list.length} ${list.length===1?'gang':'gange'}</span><i aria-hidden="true">›</i></button>`+(!histOpen?'':`<ul style="margin-top:8px" class="alist box">${list.map(e=>`<li class="e"><div>${shortDate(e.date)}${e.date.slice(0,4)!==todayIso.slice(0,4)?' '+e.date.slice(0,4):''}</div><div>${nums(e)}</div><div class="meta" style="grid-column:1/-1">${pzCard(e,(e.sets||[]).length)}${e.uni&&e.order?` · <span style="white-space:nowrap">${ORD[e.order]}</span>`:''}${e.rir!=null?` · <span style="white-space:nowrap">${rirTxt(e.rir)}</span>`:''}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>`);
 }
 
-/* ---------- undersider og telefonens tilbage-funktion (fra 15.23.0) ----------
-   Et åbent punkt under Indstillinger og en øvelses side under Udvikling lægger ét trin i browserens historik, så telefonens tilbage-funktion går tilbage som pilen øverst.
-   Lukkes undersiden på en anden måde (pil, fane), tages trinnet af igen (subSkip = det næste popstate er vores eget). */
-let subH=false,subSkip=false;
-const subOpen=()=>(tab==='set'&&!!setOpen)||(tab==='dev'&&!!devOpen);
-const subPush=()=>{try{if(!(history.state&&history.state.sub)){history.scrollRestoration='manual';history.pushState({sub:1},'')}}catch(e){}};
-function subSync(){const o=subOpen();if(o&&!subH){subH=true;if(!subSkip)subPush()}else if(!o&&subH){subH=false;if(!subSkip&&history.state&&history.state.sub){subSkip=true;history.back()}}}
+/* ---------- undersider og telefonens tilbage-funktion (fra 15.23.0; alle visninger fra 15.31.1) ----------
+   Hver åben visning (subIds) har ét trin i browserens historik, så telefonens tilbage-funktion lukker den, der blev åbnet sidst (lay = rækkefølgen, SUBX = sådan lukkes de).
+   Lukkes en visning på en anden måde (pil, knap, fane), tages trinnet af igen (subWait = det næste popstate er vores eget). Trinnene lægges på ved trykket, der åbner visningen,
+   ikke ved tilbage, for browseren kan springe trin over, der er lagt på uden et tryk, og så forlades appen. Derfor får en øvelse med ændringer, der ikke er gemt, to ekstra trin (ugemt1 og 2),
+   allerede når der ændres: ét til spørgsmålet og ét til at lukke spørgsmålet igen. Efter tilbage venter nye trin til næste tryk (subHold). Ikke med: den åbne øvelse, Ny øvelse og Ekstra øvelse under Træn (det indtastede ville blive kasseret), "Ret dag" og ting, der foldes ud. */
+let lay=[],subWait=false,subQ=false,subHold=false;
+const subN=()=>(history.state&&+history.state.sub)||0;
+function subIds(){const o=[],t=tab==='dev'&&devOpen?devFrom:tab,a=(id,on)=>{if(on)o.push(id)};
+  if(t==='set')a('set',setOpen);
+  if(t==='dev')a('view',devView!=='ov');
+  if(t==='prog'){a('plan',editPlan!==activePlan);a('bank',planView);a('newplan',planView&&newPlanForm);const i=!planView&&editItem&&((dayById(pActive)||{}).items||[]).some(x=>x.id===editItem),u=i&&draft&&draftStr()!==draft0&&$('dlg').hidden;a('item',i);a('ugemt1',u);a('ugemt2',u)}
+  if(t==='cal'){a('ses',sesEdit&&(sesEdit==='new:'+calSel?calSel<=todayIso&&entries.some(e=>e.date===calSel):sesOn(calSel).some(s=>s.id===sesEdit)));a('move',calMoveId&&cal.some(c=>c.id===calMoveId&&c.date===calSel));
+    a('form',calForm&&calSel>=todayIso);a('week',calWk);a('per',perForm);a('inj',markForm)}
+  a('ex',tab==='dev'&&devOpen);a('foto',!$('viewer').hidden);a('dlg',!$('dlg').hidden);return o}
+const SUBX={set:()=>subClose(),ex:()=>subClose(),view:()=>{devView='ov';devUp=false;gDay=null;gWk=2;render();window.scrollTo({top:0})},
+  plan:()=>{editPlan=activePlan;pActive=null;editItem=draft=null;render()},bank:()=>{planView=false;render()},newplan:()=>{newPlanForm=false;render()},item:()=>progLeave(()=>{clearSel();editItem=draft=null;render()}),ugemt1:()=>{},ugemt2:()=>SUBX.item(),
+  ses:()=>{sesEdit=null;render()},move:()=>{calMoveId=null;render()},form:()=>{calForm=false;render()},week:()=>{calWk=null;markForm=false;render()},per:()=>{perForm=null;render()},inj:()=>{markForm=false;render()},
+  foto:()=>{$('viewer').hidden=true;subSync()},dlg:()=>closeDlg()};
+/* samler ændringerne fra ét tryk, så historikken først rettes, når alt er på plads */
+function subSync(){if(!subQ){subQ=true;queueMicrotask(subRun)}}
+function subRun(){subQ=false;const o=subIds();lay=lay.filter(x=>o.includes(x)).concat(o.filter(x=>!lay.includes(x)));if(subWait)return;
+  try{const h=subN();if(h>lay.length){subWait=true;history.go(lay.length-h)}else if(!subHold)for(let i=h;i<lay.length;i++){history.scrollRestoration='manual';history.pushState({sub:i+1},'')}}catch(e){}}
+['pointerup','click','keydown'].forEach(n=>document.addEventListener(n,()=>{if(subHold){subHold=false;subSync()}},true));
 /* fra 15.24.0: lige efter tilbage til Træn (0,4 sek.) ignoreres tryk, så et dobbelttryk på pilen ikke ændrer et tal i den åbne øvelse */
 let trBack=0;
 document.addEventListener('click',ev=>{const t=Date.now()-trBack;if(t>=0&&t<400){ev.stopPropagation();ev.preventDefault()}},true);
 function subClose(){if(tab==='set'){setOpen=null;render();window.scrollTo({top:0})}else if(tab==='dev'){if(devFrom!=='dev')tab=devFrom;if(devFrom==='train')trBack=Date.now();devOpen=null;render();window.scrollTo({top:devY})}}
-window.addEventListener('popstate',()=>{if(subSkip){subSkip=false;if(subH)subPush();return}if(!subH)return;
-  /* et felt, der er ved at blive rettet, gemmes først; en åben bekræftelse lukkes uden at gøre noget */
-  const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();if(!$('dlg').hidden)closeDlg();subH=false;subClose()});
+window.addEventListener('popstate',()=>{if(subWait){subWait=false;subSync();return}subHold=true;
+  /* et felt, der er ved at blive rettet, gemmes først */
+  const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();for(const id of lay.slice(subN()).reverse()){SUBX[id]();if(id!=='dlg'&&!$('dlg').hidden)break}subSync()});
 /* genindlæst midt på en underside: appen starter på Træn, så trinnet tages af */
-if(history.state&&history.state.sub){subSkip=true;history.back()}
+if(subN()){subWait=true;history.go(-subN())}
 
 /* ---------- Kalender ---------- */
 let calMonth=todayIso.slice(0,7),calSel=todayIso,calForm=false,calRep=false,calWeeks=6,calDay='',calMoveId=null,planBanner=null,sesEdit=null;
@@ -1409,8 +1425,8 @@ const clearSel=()=>{try{const a=document.activeElement;if(a&&a!==document.body&&
 let dlgFn=null;
 /* fra 15.13.0: valgfri tekst på Ja-knappen og en ekstra knap (o.yes, o.alt, o.altFn) */
 let dlgAltFn=null;
-function askConfirm(text,fn,o){o=o||{};dlgFn=fn;dlgAltFn=o.altFn||null;$('dlgText').textContent=text;$('dlgYes').textContent=o.yes||'Ja';$('dlgAlt').textContent=o.alt||'';$('dlgAlt').hidden=!o.alt;$('dlg').classList.toggle('dlg3',!!o.alt);$('dlg').hidden=false;$('dlgNo').focus()}
-const closeDlg=()=>{$('dlg').hidden=true;dlgFn=null;dlgAltFn=null};
+function askConfirm(text,fn,o){o=o||{};dlgFn=fn;dlgAltFn=o.altFn||null;$('dlgText').textContent=text;$('dlgYes').textContent=o.yes||'Ja';$('dlgAlt').textContent=o.alt||'';$('dlgAlt').hidden=!o.alt;$('dlg').classList.toggle('dlg3',!!o.alt);$('dlg').hidden=false;$('dlgNo').focus();subSync()}
+const closeDlg=()=>{$('dlg').hidden=true;dlgFn=null;dlgAltFn=null;subSync()};
 $('dlg').addEventListener('click',ev=>{if(ev.target===$('dlg'))closeDlg()});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('dlg').hidden)closeDlg()});
 document.addEventListener('click',ev=>{
@@ -1420,7 +1436,7 @@ document.addEventListener('click',ev=>{
   if(d.dlgno!==undefined){closeDlg();return}
   if(d.photo){viewSet=(d.set||d.photo).split(',').filter(id=>photoCache[id]);viewIdx=Math.max(0,viewSet.indexOf(d.photo));showPhoto();return}
   if(d.vnav){viewIdx=(viewIdx+(+d.vnav)+viewSet.length)%viewSet.length;showPhoto();return}
-  if(d.vclose!==undefined){$('viewer').hidden=true;return}
+  if(d.vclose!==undefined){$('viewer').hidden=true;subSync();return}
   if(d.addphoto!==undefined&&draft){if(!photoOK){say('Fotos kan ikke gemmes på denne telefon.',1,'foto');return}$('photoIn').click();return}
   if(d.rmphoto&&draft){const id=d.rmphoto;askConfirm('Er du sikker på, at du vil slette fotoet?',()=>{draft.photos=(draft.photos||[]).filter(x=>x!==id);persistDraft();render()});return}
   /* Kalender */
@@ -1612,7 +1628,7 @@ $('exp').addEventListener('click',()=>{
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 });
 $('impBtn').addEventListener('click',()=>$('imp').click());
-$('viewer').addEventListener('click',ev=>{if(ev.target===$('viewer')||ev.target===$('viewImg'))$('viewer').hidden=true});
+$('viewer').addEventListener('click',ev=>{if(ev.target===$('viewer')||ev.target===$('viewImg')){$('viewer').hidden=true;subSync()}});
 $('photoIn').addEventListener('change',async()=>{const files=[...$('photoIn').files];$('photoIn').value='';if(!files.length||!draft)return;const dr=draft;say('Gemmer foto …',2,'foto');
   let n=0;for(const f of files){try{const url=await shrink(f),id=uid();await idb.put(id,url);photoCache[id]=url;(dr.photos=dr.photos||[]).push(id);n++}catch(e){}}
   if(n)say(n===1?'Foto tilføjet. Husk at trykke Gem.':n+' fotos tilføjet. Husk at trykke Gem.');else say('Fotoet kunne ikke gemmes.',1,'foto');if(draft===dr){persistDraft();render()}});
