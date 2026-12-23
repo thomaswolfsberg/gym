@@ -209,6 +209,22 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
 .sesrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;fill:none;opacity:.55}
 .agrp{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 0;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+/* Udvikling (fra 15.29.0): Overblik, søjler, øvelsens side */
+.dvs{display:flex;gap:6px;flex-wrap:nowrap}.dvs button{flex:1 1 auto;padding:0 7px;font-size:13px;white-space:nowrap}
+.ovb{background:var(--card);border-radius:8px;padding:14px;margin-bottom:10px}.ovb h3{margin:0}.ovb>.meta{margin:0}
+#ovRing{display:block;width:200px;height:200px;margin:12px auto 4px;cursor:pointer}#ovRing circle{fill:none;stroke-width:13}#ovRing text{text-anchor:middle;fill:var(--mut);font:400 12px Archivo,sans-serif}#ovRing .rn{fill:var(--ink);font:600 44px Archivo,sans-serif}
+.cup{--c:var(--ok)}.cwarn{--c:var(--accT)}.crest{--c:light-dark(#c0c0c7,#a9a9ae)}.cfew{--c:light-dark(#77777e,#56565c)}#ovRing circle{stroke:var(--c)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+.q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin-top:8px}.q4 button{display:flex;flex-direction:column;justify-content:flex-start;border:0;border-top:1px solid var(--line);background:none;padding:8px 0;text-align:left;color:var(--ink);font:400 13px Archivo,sans-serif;cursor:pointer}.q4 button:disabled{cursor:default}.q4 b{display:block;font-size:24px;line-height:1.2}.q4 span{color:var(--mut)}
+.bars{position:relative;display:flex;gap:3px;padding-left:28px;margin-top:20px}.bars .gr{position:absolute;left:0;right:0;height:0;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);pointer-events:none}.bars .gr span{width:22px;text-align:right}.bars .gr::after{content:"";flex:1;border-top:1px solid var(--line)}
+.bcol{position:relative;display:flex;flex-direction:column;justify-content:flex-start;flex:1 1 0;min-width:0;border:0;border-radius:5px;background:none;padding:0 0 4px;color:var(--mut);font:400 11px/1.2 Archivo,sans-serif;cursor:pointer}.bcol[aria-pressed=true]{background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.1));color:var(--ink)}.bcol span{display:block;margin-top:5px}
+.stk{display:flex;flex-direction:column-reverse;align-items:center;gap:1px;height:130px}.stk i{display:block;flex:none;width:62%;max-width:26px;border-radius:2px}.now .stk{opacity:.5}
+.rset{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:120px;padding:0 2px}.rset i{display:block;flex:1 1 0;max-width:13px;border-radius:2px 2px 0 0}.bcol small{font-size:10px;letter-spacing:-.2px}.bcol u{display:block;height:3px;border-radius:2px;margin:3px 3px 0}
+.btx{margin:10px 0 0;font-size:13px}.lgd{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--mut)}.lgd .gsw{width:10px;height:10px;vertical-align:-1px}
+.rgb{display:grid;grid-template-columns:104px minmax(0,1fr) 58px;gap:8px;align-items:center;width:100%;min-height:40px;border:0;background:none;padding:4px 0;color:var(--ink);font:400 13px Archivo,sans-serif;text-align:left;cursor:pointer}.rgb i{display:block;height:9px;border-radius:2px;background:var(--ink);min-width:2px}.rgb .meta{text-align:right;white-space:nowrap}.rgl{margin:0 0 8px;padding-left:12px;border-left:2px solid var(--line)}.rgl li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:13px}.rgl .meta{flex:none}
+#chartBox .fig{height:270px}#chartBox .msum b{font-size:28px;line-height:1.1}#chartBox #pchips{margin:10px 0 0}#setBox{background:var(--card);border-radius:8px;padding:14px;margin:12px 0 4px}#setBox h3{margin:0 0 2px}
+.vsk{position:relative;height:46px;margin:12px 0 10px}.vsk .tr{position:absolute;left:0;right:0;top:12px;height:8px;border-radius:4px;background:var(--field)}.vsk .zo{position:absolute;top:12px;height:8px;background:var(--mut);opacity:.45}.vsk .mk{position:absolute;top:5px;width:5px;height:22px;margin-left:-2.5px;border-radius:3px}.vsk span{position:absolute;top:30px;transform:translateX(-50%);font-size:11px;color:var(--mut);white-space:nowrap}
+.vr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:2px 10px;margin:0;font-size:14px}.vr dt{color:var(--mut);font-size:13px;padding:6px 0}.vr dd{margin:0;padding:6px 0}
+.hfold{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin-top:14px;border:0;border-radius:8px;background:var(--card);color:var(--ink);padding:0 14px;font:600 15px Archivo,sans-serif;cursor:pointer}.hfold i{font-style:normal;font-size:20px;color:var(--mut);transform:rotate(90deg)}.hfold[aria-expanded=true] i{transform:rotate(-90deg)}
 [hidden]{display:none!important}
 .nosel,.nosel *{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important}
 </style>
@@ -242,14 +258,17 @@ li.drag-ph>*{visibility:hidden}li.drag-ph .ed{display:none}
       <h2 id="devName" style="margin:4px 0 2px"></h2>
       <p id="devSt" style="margin:0"></p>
       <div id="chartBox" hidden>
-        <div class="chips" id="mchips"></div>
         <p class="msum" id="msum"></p>
+        <div class="chips" id="mchips"></div>
         <div class="fig"><svg id="chart" role="img" aria-label="Udviklingsgraf"></svg><div class="ctip" id="ctip" hidden></div></div>
+        <div class="lgd" id="chLeg"></div>
+        <div class="chips" id="pchips"></div>
         <p class="mnote" id="mnote"></p>
       </div>
+      <div id="setBox" hidden></div>
       <div id="adetBox" hidden>
         <h2>Vurdering</h2>
-        <div class="sbox"><p class="adet" id="adet"></p></div>
+        <div class="sbox"><div class="adet" id="adet"></div></div>
       </div>
       <div id="hist"></div>
     </div>
@@ -387,7 +406,7 @@ const thumbs=ids=>{ids=(ids||[]).filter(id=>photoCache[id]);return ids.length?`<
 let viewSet=[],viewIdx=0;
 function showPhoto(){$('viewImg').src=photoCache[viewSet[viewIdx]]||'';$('vnav').hidden=viewSet.length<2;$('vcount').textContent=`${viewIdx+1} af ${viewSet.length}`;$('viewer').hidden=false}
 
-const APP_VERSION='15.28.0',APP_DATE='23. dec. 2026';
+const APP_VERSION='15.29.0',APP_DATE='23. dec. 2026';
 $('ver').textContent=`Version ${APP_VERSION} · ${APP_DATE}`;
 const todayIso=iso(new Date());
 let tab='train',open=null,editItem=null,sure=null,draft=null,planView=false;
@@ -576,37 +595,72 @@ function series(name){
   const f={kg:s=>Math.max(...s.map(x=>+x.kg||0)),vol:s=>s.reduce((a,x)=>a+(+x.kg||0)*(+x.reps||0),0),e1rm:s=>Math.max(...s.map(x=>(+x.kg||0)*(1+(+x.reps||0)/30))),best:s=>Math.max(...s.map(x=>+x.reps||0)),tot:s=>s.reduce((a,x)=>a+(+x.reps||0),0)}[m];
   return{keys,m,pts:ds.map(d=>({d,v:Math.round(f(by[d])*10)/10}))};
 }
+let devPer='per',histOpen=false,setSel=null;
+/* en øvelses side åbnes (fra 15.29.0): analysens periode, historikken lukket */
+const devInit=()=>{devPer='per';histOpen=false;setSel=null;metricUser=false};
 function renderChart(name){
-  const s=series(name);chartData=s;const sec=entries.some(e=>entKey(e)===name&&e.unit==='sec'),lb=k=>sec&&k==='best'?'Længste sæt':sec&&k==='tot'?'Tid i alt':METRICS[k][0],u=sec&&METRICS[s.m][1]==='reps'?'sek':METRICS[s.m][1];
-  s.u=u;chartSel=-1;$('ctip').hidden=true;
+  const s=series(name),sec=entries.some(e=>entKey(e)===name&&e.unit==='sec'),lb=k=>sec&&k==='best'?'Længste sæt':sec&&k==='tot'?'Tid i alt':METRICS[k][0],u=sec&&METRICS[s.m][1]==='reps'?'sek':METRICS[s.m][1],all=s.pts,last=all[all.length-1],a=gPer();
+  chartData=s;s.u=u;chartSel=-1;$('ctip').hidden=true;if(devPer==='per')s.pts=all.filter(q=>q.d>=a);
   $('mchips').innerHTML=s.keys.map(k=>`<button type="button" data-metric="${k}" aria-pressed="${k===s.m}">${lb(k)}</button>`).join('');
-  const p=s.pts,last=p[p.length-1],first=p[0];
+  $('pchips').innerHTML=[['per',perTxt()],['all','Alt']].map(([k,l])=>`<button type="button" data-dper="${k}" aria-pressed="${devPer===k}">${l}</button>`).join('');
   if(!last){$('msum').textContent='Ingen registrerede sæt endnu.';$('mnote').textContent='';drawChart();return}
-  const df=Math.round((last.v-first.v)*10)/10;
-  $('msum').innerHTML=`Seneste: <b>${fmtKg(last.v)} ${u}</b>`+(p.length>1?` <span class="meta">· ${df>=0?'+':'−'}${fmtKg(Math.abs(df))} ${u} siden ${shortDate(first.d)}</span>`:'');
-  $('mnote').textContent=(sec&&s.m==='best'?'Længste sæt pr. pas.':sec&&s.m==='tot'?'Al tid i passet lagt sammen.':NOTES[s.m])+(p.length<2?' Grafen viser en udvikling, når du har mindst to pas.':'');
+  $('msum').innerHTML=`<b>${fmtKg(last.v)} ${u}</b> <span class="meta">seneste, ${shortDate(last.d)}</span>`;
+  $('mnote').textContent=(sec&&s.m==='best'?'Længste sæt pr. pas.':sec&&s.m==='tot'?'Al tid i passet lagt sammen.':NOTES[s.m])+(!s.pts.length?` Øvelsen er ikke lavet de seneste ${perTxt()}. Tryk på Alt for at se alle gange.`:all.length<2?' Grafen viser en udvikling, når du har mindst to pas.':'');
   drawChart();
 }
+/* fra 15.29.0: rigtig tidsakse (afstanden følger datoerne), flader for Let / deload, Vedligehold og Test, streger for Syg og ↓ */
 function drawChart(){
   const svg=$('chart'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!chartData)return;
-  const p=chartData.pts;if(!p.length){svg.innerHTML='';return}
-  const L=44,R=14,T=12,B=26;let mn=Math.min(...p.map(x=>x.v)),mx=Math.max(...p.map(x=>x.v));const tv=mn===mx?[mn]:[mn,(mn+mx)/2,mx];
+  const p=chartData.pts;if(!p.length){svg.innerHTML='';$('chLeg').innerHTML='';return}
+  const dA=devPer==='per'?gPer():p[0].d,dZ=p[p.length-1].d>todayIso?p[p.length-1].d:todayIso,tA=dayNum(dA),tZ=dayNum(dZ),T1=p.map(q=>dayNum(q.d)),ds=[];for(let d=dA;d<=dZ;d=addDays(d,1))ds.push(d);
+  const mr=[['Syg',ds.filter(sickOn)],['↓',ds.filter(d=>low[d]!=null)]].filter(r=>r[1].length);
+  const L=44,R=14,T=12,B=26+mr.length*14,yb=H-B;let mn=Math.min(...p.map(x=>x.v)),mx=Math.max(...p.map(x=>x.v));const tv=mn===mx?[mn]:[mn,(mn+mx)/2,mx];
   if(mn===mx){mn-=Math.max(1,mn*.1);mx+=Math.max(1,mx*.1)}const pd=(mx-mn)*.08;mn=Math.max(0,mn-pd);mx+=pd;
-  const x=i=>p.length===1?(L+W-R)/2:L+i*(W-L-R)/(p.length-1),y=v=>T+(mx-v)*(H-T-B)/(mx-mn);
+  const x=t=>tZ===tA?(L+W-R)/2:L+(t-tA)*(W-L-R)/(tZ-tA),y=v=>T+(mx-v)*(yb-T)/(mx-mn),dw=tZ===tA?20:(W-L-R)/(tZ-tA);
+  /* sammenhængende dage med samme hensigt bliver én flade */
+  const bd=[];ds.forEach(d=>{const k=intentOn(d);if(!k||k==='build')return;const t=dayNum(d),l=bd[bd.length-1];if(l&&l.k===k&&l.z===t-1)l.z=t;else bd.push({k,a:t,z:t})});
+  const flader=bd.map(b=>{const a=Math.max(L,x(b.a)-dw/2),z=Math.min(W-R,x(b.z)+dw/2);return`<rect class="bnd" x="${a}" y="${T}" width="${Math.max(1,z-a)}" height="${yb-T}" fill="${INT[b.k][1]}" opacity=".2"/>`}).join('');
   const ticks=tv.map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmtKg(Math.round(v*10)/10)}</text>`).join('');
-  const xl=p.length>1?`<text class="ax" x="${x(0)}" y="${H-6}">${shortDate(p[0].d)}</text><text class="ax" x="${x(p.length-1)}" y="${H-6}" text-anchor="end">${shortDate(p[p.length-1].d)}</text>`:`<text class="ax" x="${x(0)}" y="${H-6}" text-anchor="middle">${shortDate(p[0].d)}</text>`;
+  const xl=tZ===tA?`<text class="ax" x="${x(tA)}" y="${yb+17}" text-anchor="middle">${shortDate(dA)}</text>`:`<text class="ax" x="${L}" y="${yb+17}">${shortDate(dA)}</text><text class="ax" x="${W-R}" y="${yb+17}" text-anchor="end">${shortDate(dZ)}</text>`;
+  const mrk=mr.map(([n,dd],i)=>`<text class="ax" x="${L-6}" y="${yb+32+i*14}" text-anchor="end">${n}</text>`+dd.map(d=>{const w=Math.max(2,Math.min(8,dw-1));return`<rect class="mrk" x="${x(dayNum(d))-w/2}" y="${yb+24+i*14}" width="${w}" height="9" rx="1" fill="var(--ink)"/>`}).join('')).join('');
   const A=chartAna&&chartAna.pts?Object.fromEntries(chartAna.pts.map(q=>[q.d,q])):{},match=!!(chartAna&&chartAna.mkChart===chartData.m),TC={deload:INT.deload[1],test:INT.test[1],vedl:INT.maint[1]};
-  const tr=match&&chartAna.trend?p.map((q,i)=>({i,t:dayNum(q.d)})).filter(o=>o.t>=chartAna.trend.tS&&o.t<=chartAna.trend.tE):[];
-  const OF=d=>(chartAna.off||{})[d]||0,tl=tr.length>1?`<polyline class="tl" points="${tr.map(o=>x(o.i)+','+y(chartAna.trend.f(o.t)+OF(p[o.i].d))).join(' ')}"/>`:'';
+  const tr=match&&chartAna.trend?p.map((q,i)=>({i,t:T1[i]})).filter(o=>o.t>=chartAna.trend.tS&&o.t<=chartAna.trend.tE):[];
+  const OF=d=>(chartAna.off||{})[d]||0,tl=tr.length>1?`<polyline class="tl" points="${tr.map(o=>x(o.t)+','+y(chartAna.trend.f(o.t)+OF(p[o.i].d))).join(' ')}"/>`:'';
   /* fra 15.14.0: vedligeholdets egen trendlinje (gul, stiplet) og linjestykker i typens farve mellem to punkter i træk af samme type */
-  const vt=match&&chartAna.vtrend?p.map((q,i)=>({i,t:dayNum(q.d)})).filter(o=>o.t>=chartAna.vtrend.tS&&o.t<=chartAna.vtrend.tE&&A[p[o.i].d]&&A[p[o.i].d].vr):[];
-  const vtl=vt.length>1?`<polyline class="tl" style="stroke:${TC.vedl};opacity:.9" points="${vt.map(o=>x(o.i)+','+y(chartAna.vtrend.f(o.t)+OF(p[o.i].d))).join(' ')}"/>`:'';
-  const segs=p.slice(1).map((q,i)=>{const a=A[p[i].d],b=A[q.d],c=a&&b&&a.type===b.type&&TC[a.type];return`<line class="ln" style="stroke-linecap:round${c?';stroke:'+c:''}" x1="${x(i)}" y1="${y(p[i].v)}" x2="${x(i+1)}" y2="${y(q.v)}"/>`}).join('');
+  const vt=match&&chartAna.vtrend?p.map((q,i)=>({i,t:T1[i]})).filter(o=>o.t>=chartAna.vtrend.tS&&o.t<=chartAna.vtrend.tE&&A[p[o.i].d]&&A[p[o.i].d].vr):[];
+  const vtl=vt.length>1?`<polyline class="tl" style="stroke:${TC.vedl};opacity:.9" points="${vt.map(o=>x(o.t)+','+y(chartAna.vtrend.f(o.t)+OF(p[o.i].d))).join(' ')}"/>`:'';
+  const segs=p.slice(1).map((q,i)=>{const a=A[p[i].d],b=A[q.d],c=a&&b&&a.type===b.type&&TC[a.type];return`<line class="ln" style="stroke-linecap:round${c?';stroke:'+c:''}" x1="${x(T1[i])}" y1="${y(p[i].v)}" x2="${x(T1[i+1])}" y2="${y(q.v)}"/>`}).join('');
+  const area=p.length>1?`<polygon class="ar" points="${x(T1[0])},${yb} ${p.map((q,i)=>x(T1[i])+','+y(q.v)).join(' ')} ${x(T1[p.length-1])},${yb}" fill="var(--acc)" opacity=".13"/>`:'';
   const ptA=q=>{const a=A[q.d],c=a&&TC[a.type],o=match&&a&&!a.inc;return o?` style="fill:var(--bg);stroke:${c||'var(--acc)'};stroke-width:2"`:c?` style="fill:${c}"`:''};
-  svg.innerHTML=ticks+(p.length>1?segs:'')+tl+vtl+p.map((q,i)=>`<circle class="pt" cx="${x(i)}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"${ptA(q)}><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl;
+  svg.innerHTML=flader+ticks+area+(p.length>1?segs:'')+tl+vtl+p.map((q,i)=>`<circle class="pt" cx="${x(T1[i])}" cy="${y(q.v)}" r="${p.length>40?3:4.5}"${ptA(q)}><title>${shortDate(q.d)}: ${fmtKg(q.v)}</title></circle>`).join('')+xl+mrk;
+  $('chLeg').innerHTML=[...new Set(bd.map(b=>b.k))].map(k=>`<span><i class="gsw" style="background:${INT[k][1]}"></i>${INT[k][0]}</span>`).join('')+(tl?'<span>Stiplet: trendlinje</span>':'');
   const tip=$('ctip'),q=p[chartSel];
-  if(!q){tip.hidden=true}else{tip.textContent=`${shortDate(q.d)}: ${fmtKg(q.v)} ${chartData.u}`+(A[q.d]&&A[q.d].lbl?' · '+A[q.d].lbl:'')+(A[q.d]&&A[q.d].pz?' · '+A[q.d].pz:'');tip.hidden=false;const tw=tip.offsetWidth,ty=y(q.v);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x(chartSel)))+'px';tip.style.top=ty+'px';tip.classList.toggle('below',ty<40)}
+  if(!q){tip.hidden=true}else{tip.textContent=`${shortDate(q.d)}: ${fmtKg(q.v)} ${chartData.u}`+(A[q.d]&&A[q.d].lbl?' · '+A[q.d].lbl:'')+(A[q.d]&&A[q.d].pz?' · '+A[q.d].pz:'');tip.hidden=false;const tw=tip.offsetWidth,ty=y(q.v);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x(T1[chartSel])))+'px';tip.style.top=ty+'px';tip.classList.toggle('below',ty<40)}
 }
+/* reps i hvert sæt (fra 15.29.0): de seneste 8 gange (datoer). Ingen vurdering og ingen årsag */
+function renderSets(f){const by={};entries.filter(e=>entKey(e)===f).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).forEach(e=>{const s=(e.sets||[]).filter(x=>x.reps!=null);if(!s.length)return;const o=by[e.date]=by[e.date]||{sets:[],es:[]};o.sets.push(...s);o.e=e;o.es.push({...e,sets:s})});
+  const G=Object.keys(by).sort().slice(-8).map(d=>({d,...by[d]})),box=$('setBox');box.hidden=!G.some(g=>g.sets.length>1);if(box.hidden){box.innerHTML='';return}
+  if(!G.some(g=>g.d===setSel))setSel=null;
+  const ns=Math.max(...G.map(g=>g.sets.length)),mx=Math.max(2,Math.ceil(Math.max(...G.map(g=>Math.max(...g.sets.map(x=>+x.reps||0))))/2)*2),mix=p=>`color-mix(in srgb,var(--ink) ${p}%,var(--card))`,sh=i=>{i=Math.min(3,i);return`light-dark(${mix([42,64,82,100][i])},${mix([100,58,38,26][i])})`};
+  const l=G[G.length-1],same=l.sets.every(x=>(+x.kg||0)===(+l.sets[0].kg||0)),df=(+l.sets[0].reps||0)-(+l.sets[l.sets.length-1].reps||0),un=n=>l.e.unit==='sec'?'sek':n===1?'rep':'reps';
+  const kgl=g=>{const k=[...new Set(g.sets.map(x=>+x.kg||0))].sort((a,b)=>a-b);return k.length===1?(k[0]?fmtKg(k[0]):'BW'):`<small>${k[0]?fmtKg(k[0]):'BW'}<br>–${fmtKg(k[k.length-1])}</small>`};
+  const tx=g=>`${shortDate(g.d)}: `+g.es.map(e=>[sumTxt(e),pzPlain(e,e.sets.length),e.rir!=null?rirTxt(e.rir):'',e.note?'Note: '+e.note:''].filter(Boolean).join(' · ')).join(' + '),sg=G.find(g=>g.d===setSel);
+  box.innerHTML=`<h3>${l.e.unit==='sec'?'Sekunder':'Reps'} i hvert sæt</h3><p style="margin:0"><b>${l.sets.map(x=>x.reps).join(' / ')}</b>${same&&l.sets.length>1?` · ${df>0?`${df} ${un(df)} færre i sidste sæt`:df<0?`${-df} ${un(-df)} flere i sidste sæt`:'samme antal i første og sidste sæt'}`:''} <span class="meta">seneste, ${shortDate(l.d)}</span></p>
+  <div class="bars">${barGrid(mx,120)}${G.map(g=>{const k=enInt(g.e);return`<button type="button" class="bcol" data-setd="${g.d}" aria-pressed="${g.d===setSel}" aria-label="${esc(tx(g))}"><div class="rset">${g.sets.map((x,i)=>`<i style="height:${(+x.reps||0)/mx*120}px;background:${sh(i)}"></i>`).join('')}</div><u style="background:${k&&k!=='build'?INT[k][1]:'transparent'}"></u><span>${kgl(g)}</span></button>`}).join('')}</div>
+  <p class="btx${sg?'':' meta'}" id="setT">${sg?esc(tx(sg)):`Tallet under søjlerne er vægten${G.every(g=>g.sets.every(x=>!(+x.kg)))?'':' i kg'}. Tryk på en gang for at se det hele.`}</p>
+  <div class="lgd">${Array.from({length:Math.min(4,ns)},(_,i)=>`<span><i class="gsw" style="background:${sh(i)}"></i>${i===3&&ns>4?'4. sæt og senere':i+1+'. sæt'}</span>`).join('')}${[...new Set(G.map(g=>enInt(g.e)).filter(k=>k&&k!=='build'))].map(k=>`<span><i class="gsw" style="background:${INT[k][1]};height:3px;vertical-align:3px"></i>${INT[k][0]}</span>`).join('')}</div>`}
+/* vurderingen delt op (fra 15.29.0): samme oplysninger som i analysens tekst (txt) */
+function vurdHtml(a,f){const W=a.warns||[],w=r=>W.some(x=>r.test(x)),rows=[],add=(l,t,red)=>t&&rows.push([l,t,red]),RD=/^Deload ikke fulgt/,RV=/^Fald under vedligehold/,RN=/^Niveauet ikke tilbage/;
+  add('Fokus og mål',`${FOCUS[a.focus]}${a.guess&&a.focus!=='tech'?' (gæt ud fra reps)':''} · ${goalTxt(a.goal)}`);
+  const lead=a.lead!=null?a.lead:a.txt;add('Vurdering',(a.det?lead.replace(a.det.txt,''):lead).trim(),W.some(x=>!RD.test(x)&&!RV.test(x)&&!RN.test(x)));
+  if(a.det){add('Trend',a.det.tr);add('Variation','Typisk '+a.det.vari);add('Holdt ude',a.det.ud)}
+  (a.info||[]).forEach(s=>{let m;if(m=/^(Deload|Vedligehold) (\d+\. [^:]+): ([^]*)$/.exec(s))add(`${m[1]} ${m[2]}`,m[3][0].toUpperCase()+m[3].slice(1),m[1]==='Deload'?w(RD):false);
+    else if(m=/^Planen holdt ikke: ([^]*)$/.exec(s)){add('Plan','Holdt ikke: '+m[1]);if(gOn()&&gPlanD[f])add(`Garmin ${shortDate(gPlanD[f])}`,gLine(gPlanD[f],true))}
+    else if(/^(Niveauet|Efter )/.test(s))add('Niveau',s,w(RN));else if(m=/^Vedligehold: ([^]*)$/.exec(s))add('Vedligehold',m[1][0].toUpperCase()+m[1].slice(1));else if(RV.test(s))add('Vedligehold',s,w(RV));else add('Bemærk',s)});
+  (a.tests||[]).forEach(t=>add('Test',t.replace(/^Test (?=\d)/,'')));
+  let sk='';if(a.sk&&devCat(a)!=='few'){const{p,g,l,op}=a.sk,m=Math.max(Math.abs(p),g,.1)*1.35,X=v=>50+v/m*50,c=a.st==='warn'&&(p<-g||op)?'var(--accT)':p>g&&a.gs==='fremgang'?'var(--ok)':'var(--ink)',gt=Math.round(g*10)/10;
+    sk=`<p style="margin:0">${l}: <b>${pctTxt(p)}</b> <span class="meta">· grænse ${op?'+':'±'}${fmtKg(gt)} %</span></p><div class="vsk" role="img" aria-label="${l} ${pctTxt(p)}, grænse ${op?'plus':'plus minus'} ${fmtKg(gt)} procent"><div class="tr"></div><div class="zo" style="left:${op?0:X(-g)}%;width:${X(g)-(op?0:X(-g))}%"></div><div class="mk" style="left:${X(p)}%;background:${c}"></div>${g/m>.16?`${op?'':`<span style="left:${X(-g)}%">−${fmtKg(gt)}</span>`}<span style="left:${X(g)}%">+${fmtKg(gt)}</span>`:''}<span style="left:50%">0</span></div>`}
+  return sk+`<dl class="vr">${rows.map(([l,t,r])=>`<dt>${esc(l)}</dt><dd${r?' class="flag"':''}>${esc(t)}</dd>`).join('')}</dl>`}
 const chartRO=new ResizeObserver(drawChart);chartRO.observe($('chart'));
 /* Tryk på et punkt i grafen viser dato og præcist tal. Tryk igen eller et andet sted i grafen skjuler det. */
 let chartSel=-1;
@@ -743,7 +797,7 @@ function analyze(it){
     const runs=[];P.forEach((p,i)=>{if(p.vr&&inW(p)){if(i&&P[i-1].vr&&runs.length&&runs[runs.length-1].j===i-1){runs[runs.length-1].j=i}else runs.push({k:i,j:i})}});
     runs.forEach((ru,ri)=>{const last=ri===runs.length-1,R=P.slice(ru.k,ru.j+1).filter(p=>inW(p)&&!condF(p));
       if(R.length>=2){const spR=R[R.length-1].t-R[0].t,rel=f1&&sig1?sig1/Math.max(1e-9,Math.abs(f1(R[0].t))):0;let lv,ch,thrV,ref;
-        if(R.length>=A_MIN&&spR>=A_SPAN){const fR=theil(R),sR=1.4826*medv(R.map(p=>Math.abs(p.v-fR(p.t))));lv=fR(R[0].t);ch=fR(R[R.length-1].t)-lv;thrV=Math.max(sR,S.mrae/100*Math.abs(lv));ref=p=>fR(p.t);if(last)vRes.trend={f:fR,tS:R[0].t,tE:R[R.length-1].t}}
+        if(R.length>=A_MIN&&spR>=A_SPAN){const fR=theil(R),sR=1.4826*medv(R.map(p=>Math.abs(p.v-fR(p.t))));lv=fR(R[0].t);ch=fR(R[R.length-1].t)-lv;thrV=Math.max(sR,S.mrae/100*Math.abs(lv));ref=p=>fR(p.t);if(last)vRes.trend={f:fR,tS:R[0].t,tE:R[R.length-1].t,thr:thrV}}
         else{lv=R[0].v;ch=R[R.length-1].v-lv;thrV=Math.max(rel*Math.abs(lv),S.mrae/100*Math.abs(lv));ref=()=>lv}
         R.forEach(p=>{p.vs=p.v>=ref(p)-thrV?'på niveau':'under niveau'});if(!last)return;
         if(ch<-thrV){if(ru.j===P.length-1)vRes.warn='Fald under vedligehold';vRes.line='Fald under vedligehold';vRes.info.push(`Fald under vedligehold: ${fm(lv)} → ${fm(lv+ch)} ${unit} (${R.length} pas, grænse ±${fm(thrV)} ${unit}).`)}
@@ -790,9 +844,9 @@ function analyze(it){
     let t;if(p.syg)t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u} (under sygdom – bruges ikke som sammenligning).`;else if(!prevT)t=`Første test (${shortDate(p.d)}): ${nm} ${fv} ${u}.`;else t=`Test ${shortDate(p.d)}: ${nm} ${fv} ${u}. ${pctTxt((v-prevT.v)/prevT.v*100)} siden sidste test ${shortDate(prevT.d)}`;
     if(!p.syg)prevT={d:p.d,v};return t}).slice(-3);
   if(pat.on)info.push('Flere pas under forventning – mulig utilstrækkelig restitution ('+pat.txt+').');
-  const fin=(st,short,line,txt,ts,gs)=>({...res,tests,st:warns.length&&st!=='off'?'warn':st,short:short||warns[0]||'',warns:short?[short,...warns]:warns,line:short||warns[0]||line,txt:[txt,...info].filter(Boolean).join(' '),ts,gs:gs||ts});
+  const fin=(st,short,line,txt,ts,gs)=>({...res,tests,st:warns.length&&st!=='off'?'warn':st,short:short||warns[0]||'',warns:short?[short,...warns]:warns,line:short||warns[0]||line,txt:[txt,...info].filter(Boolean).join(' '),lead:txt,info:[...info],ts,gs:gs||ts}); /* lead, info, det og sk (fra 15.29.0): de samme oplysninger som i txt, til vurderingen på øvelsens side */
   /* fra 15.27.0: en øvelse med undtagelsen Vedligehold har kun vedligeholdspas; er seneste pas et af dem, og har de deres egen trendlinje, er det den, der vurderes */
-  if(goal==='maint'&&vRes.trend&&P[P.length-1].vr&&P[P.length-1].es.some(e=>e.undt)){const{f,tS,tE}=vRes.trend,a=f(tS),b=f(tE),pc=a?(b-a)/Math.abs(a)*100:0;res.pct=pc;res.tl=vRes.line;
+  if(goal==='maint'&&vRes.trend&&P[P.length-1].vr&&P[P.length-1].es.some(e=>e.undt)){const{f,tS,tE}=vRes.trend,a=f(tS),b=f(tE),pc=a?(b-a)/Math.abs(a)*100:0;res.pct=pc;res.tl=vRes.line;if(a)res.sk={p:pc,g:vRes.trend.thr/Math.abs(a)*100,l:'Ændring under vedligehold'};
     return fin('ok','',vRow,`Trend under vedligehold (${spanTxt(tS,tE)}): ${fm(a)} → ${fm(b)} ${unit} (${pctTxt(pc)}).`,vRes.warn?'fald':'niveau')}
   if(F.length<A_MIN||span<A_SPAN)return fin('few','',dlRow||vRow||planRow||recLine||(F.length<A_MIN?`For få pas (${F.length} af ${A_MIN})`:`For få dage (${span} af ${A_SPAN})`),F.length<A_MIN?`For få pas til en vurdering (${F.length} af ${A_MIN}).`:`For få dage til en vurdering: ${F.length} pas over ${span} dage (mindst ${A_SPAN}).`,'few');
   /* vurdering: ændringen fra første til seneste pas i trendlinjen mod den største af typisk variation og mindste relevante ændring */
@@ -800,17 +854,18 @@ function analyze(it){
   const ts=ch>thr?'fremgang':ch<-thr?'fald':'niveau',per=spanTxt(tS,tE);
   const out=P.filter(p=>inW(p)&&!p.inc&&p.type!=='test'),oc={};out.forEach(p=>{const k=p.why==='vedl'?'vedligehold':p.type==='deload'?'deload':p.syg||p.why==='syg'?'syg':p.inj?'skadet':p.low?'↓':p.recK==='vedl'?'efter vedligehold':'efter pause/deload';oc[k]=(oc[k]||0)+1});
   const det=`Trend ${shortDate(F[0].d)} – ${shortDate(F[F.length-1].d)} (${per}): ${fm(vS)} → ${fm(vE)} ${unit} (${pctTxt(pct)}). Typisk variation ±${fm(sig)} ${unit}.`+(out.length?` ${out.length} pas holdt ude af trendlinjen (${Object.entries(oc).map(([k,n])=>n+' '+k).join(', ')}).`:'');
-  Object.assign(res,{pct,trend:{f:f2,tS,tE},sig,thr});
+  Object.assign(res,{pct,trend:{f:f2,tS,tE},sig,thr,det:{txt:det,tr:`${fm(vS)} → ${fm(vE)} ${unit} (${pctTxt(pct)}) fra ${shortDate(F[0].d)} til ${shortDate(F[F.length-1].d)}, ${per}`,vari:`±${fm(sig)} ${unit}`,ud:out.length?`${out.length} pas (${Object.entries(oc).map(([k,n])=>n+' '+k).join(', ')})`:''},sk:vS?{p:pct,g:thr/Math.abs(vS)*100,l:'Ændring'}:null});
   const fald=ts==='fald',trendL=`${ts==='fremgang'?'Fremgang':ts==='fald'?'Fald':'På niveau'} ${pctTxt(pct)} (${per})`;res.tl=trendL;
   if(goal==='po'){if(fald)return fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts,'fald');
     /* fremgang kun på Normal-pas siden seneste dag med Vedligehold i kalenderen (inden for perioden); fra 15.27.0 også siden seneste pas med Vedligehold på øvelsen. Dage, hvor øvelsen stod til Genoptræning (passet samme dag, ellers passet lige før eller efter), tæller ikke */
     let lm=null;for(let k=0;k<=7*S.weeks;k++){const dd=addDays(todayIso,-k);const q=P.find(p=>p.d===dd),U=p=>p&&p.es[p.es.length-1].undt,u=U(q)||(!q&&[[...P].reverse().find(p=>p.d<dd),P.find(p=>p.d>dd)].some(p=>U(p)==='rehab')?'rehab':null);if(u?u==='maint':intentOn(dd)==='maint'){lm=dayNum(dd);break}}
     const N=F.filter(p=>p.type==='normal'&&(lm==null||p.t>lm)),spN=N.length?N[N.length-1].t-N[0].t:0;
     if(N.length<A_MIN||spN<A_SPAN){const hv=lm!=null,vf=vRes.line==='Fald under vedligehold';res.tl=hv?(vf&&!vRes.warn&&rl&&rl.kind==='vedl'&&rl.st==='back'?`Niveauet er tilbage (${rl.at}. pas efter vedligehold)`:vf?'Fald under vedligehold':'Vedligehold: niveauet holdes'):'For få pas med opbygning';return fin('ok','',dlRow||vRow||planRow||recLine||res.tl,(hv?`${vf?'':'Vedligehold: niveauet holdes. '}Fremgang vurderes, når der er mindst ${A_MIN} pas med opbygning over mindst ${A_SPAN} dage. `:'For få pas med opbygning til at vurdere fremgang. ')+det,ts,'niveau')}
-    const fN=theil(N),cN=fN(N[N.length-1].t)-fN(N[0].t),thN=thrAt(fN(N[0].t),sig);
+    const fN=theil(N),cN=fN(N[N.length-1].t)-fN(N[0].t),thN=thrAt(fN(N[0].t),sig),bN=Math.abs(fN(N[0].t));if(bN)res.sk={p:cN/bN*100,g:thN/bN*100,l:N.length===F.length?'Ændring':'Ændring i pas med opbygning'};
     return cN>thN?fin('ok','',dlRow||vRow||planRow||recLine||trendL,'Fremgang. '+det,ts,'fremgang'):fin('warn','Ingen fremgang','','Ingen tydelig fremgang i pas med opbygning. '+det,ts,'niveau')}
   if(goal==='maint')return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||vRow||planRow||recLine||trendL,(vRes.line==='Fald under vedligehold'?'':'Niveauet holdes. ')+det,ts);
   if(goal==='rehab'){const a1=F[F.length-2].v,a2=F[F.length-1].v,lim=Math.max(2*sig,Math.abs(a1)*0.1);
+    if(a2-a1>lim){if(a1)res.sk={p:(a2-a1)/Math.abs(a1)*100,g:lim/Math.abs(a1)*100,l:'Ændring mellem de to seneste pas i trendlinjen',op:1}}
     if(a2-a1>lim)return fin('warn','Stort hop sidste pas','',`Stort hop sidste pas: ${fm(a1)} → ${fm(a2)} ${unit}, mere end ${fm(lim)} ${unit}. `+det,ts);
     return fald?fin('warn','Fald i '+name,'',`Fald ud over grænsen (±${fm(thr)} ${unit}). `+det,ts):fin('ok','',dlRow||vRow||planRow||recLine||trendL,'Jævn udvikling. '+det,ts)}
 }
@@ -852,7 +907,7 @@ function groupLine(name,arr){const v=arr.filter(x=>['fremgang','niveau','fald'].
   const avg=v.reduce((s,x)=>s+x.a.pct,0)/v.length,c=k=>v.filter(x=>x.a.gs===k).length;
   return`${name}: ${pctTxt(avg)} i gennemsnit · ${c('fremgang')} fremgang, ${c('niveau')} på niveau, ${c('fald')} fald${few?` (${few} med for få pas)`:''}`}
 /* fra 15.23.0: Udvikling åbner med en liste (devView: 'ex' = øvelser efter udvikling, 'grp' = grupper); devOpen = øvelsen, hvis egen side er åben (null = listen) */
-let devView='ex',devOpen=null,devFrom='dev',devY=0;
+let devView='ov',devOpen=null,devFrom='dev',devY=0;
 const DC=[['warn','Kræver opmærksomhed'],['up','Fremgang'],['few','For lidt data'],['rest','Øvrige']];
 const devCat=a=>a.st==='warn'?'warn':a.st==='off'?'rest':a.gs==='few'?'few':a.gs==='fremgang'?'up':'rest';
 const devFew=a=>a.n<A_MIN?`For få pas (${a.n} af ${A_MIN})`:`For få dage (${a.span} af ${A_SPAN})`;
@@ -861,17 +916,53 @@ const devStat=a=>{const c=devCat(a);return c==='warn'?a.short:c==='up'?a.tl:c===
 /* række: navn, evt. ekstra linje og tal; under overskrifterne (hd) står status ikke igen */
 function devRow({it,a},hd){const c=devCat(a),t0=hd&&(c==='up'||c==='few')?'':devStat(a),t=t0&&a.sub&&a.sub.startsWith(t0)?a.sub:t0,rv=!hd?'':c==='up'?pctTxt(a.pct):c==='few'?(a.n<A_MIN?`${a.n} af ${A_MIN} pas`:`${a.span} af ${A_SPAN} dage`):'';
   return `<li><button type="button" class="arow" data-aex="${esc(exKey(it))}"><span><b>${esc(it.name)}</b>${t?`<span class="${c==='warn'?'flag':'meta'}">${esc(t)}</span>`:''}${a.sub&&a.sub!==t?`<span class="meta">${esc(a.sub)}</span>`:''}</span><span class="rv">${rv}</span></button></li>`}
+/* ---------- Overblik (fra 15.29.0) ----------
+   Ringen bruger de samme grupper som listen (devCat). Sæt tælles som i kalenderen (sessionTotals): registrerede sæt med reps, unilaterale én gang. Ingen vurdering af mængden. */
+let ovWk=null,ovReg='reg',ovOpen=null;
+const OVC=[['up','Fremgang'],['warn','Kræver opmærksomhed'],['rest','Øvrige'],['few','For lidt data']];
+const setN=e=>(e.sets||[]).filter(x=>x.reps!=null).length,sumBy=a=>a.reduce((s,e)=>s+setN(e),0);
+const perTxt=()=>{const w=AS().weeks;return`${w} ${w===1?'uge':'uger'}`};
+const barGrid=(mx,h)=>[mx,mx/2,0].map(v=>`<div class="gr" style="top:${h*(1-v/mx)}px"><span>${fmtKg(v)}</span></div>`).join('');
+/* hele uger i analysens periode + den igangværende */
+const ovWeeks=()=>{const m=monday(todayIso),n=AS().weeks;return Array.from({length:n+1},(_,i)=>addDays(m,-7*(n-i)))};
+const wkEnt=(a,b)=>entries.filter(e=>e.date>=a&&e.date<=b&&e.date<=todayIso);
+function ovHtml(an){const N=an.length,cnt=Object.fromEntries(OVC.map(([c])=>[c,an.filter(x=>devCat(x.a)===c).length]));
+  let ring='';if(N){let o=0;const parts=OVC.filter(([c])=>cnt[c]),g=parts.length>1?N*.012:0;
+    ring=`<div class="ovb"><h3>Øvelsernes udvikling</h3><p class="meta">Analysens periode: ${perTxt()}</p><svg id="ovRing" viewBox="0 0 200 200" role="img" aria-label="${cnt.up} af ${N} øvelser i fremgang"><g transform="rotate(-90 100 100)">${parts.map(([c])=>{const s=`<circle class="c${c}" cx="100" cy="100" r="86" pathLength="${N}" stroke-dasharray="${Math.max(N*.004,cnt[c]-g)} ${N}" stroke-dashoffset="${-(o+g/2)}"/>`;o+=cnt[c];return s}).join('')}</g><text class="rn" x="100" y="108">${cnt.up}</text><text x="100" y="130">af ${N} i fremgang</text></svg>
+    <div class="q4">${OVC.map(([c,l])=>`<button type="button" data-ovc="${c}" ${cnt[c]?'':'disabled'}><b>${cnt[c]}</b><span class="c${c}"><i class="dot"></i>${l}</span></button>`).join('')}</div></div>`}
+  const ws=ovWeeks(),cur=monday(todayIso);if(ovWk&&!ws.includes(ovWk))ovWk=null;
+  const W=ws.map(m=>{const es=wkEnt(m,addDays(m,6)),by={};es.forEach(e=>{const k=intentOn(e.date)||'none';by[k]=(by[k]||0)+setN(e)});return{m,es,by,n:sumBy(es)}});
+  const mx=Math.max(10,Math.ceil(Math.max(...W.map(w=>w.n))/10)*10),IK=[...Object.keys(INT),'none'],col=k=>INT[k]?INT[k][1]:'var(--mut)',nm=k=>INT[k]?INT[k][0]:'Uden hensigt',ev=Math.ceil(W.length/9);
+  const wkT=w=>{const dn=new Set(w.es.map(e=>e.date)).size,sy=Array.from({length:7},(_,i)=>addDays(w.m,i)).filter(d=>d<=todayIso&&sickOn(d)).length,ik=IK.filter(k=>k!=='none'&&w.by[k]!=null);
+    return`Uge ${isoWeek(w.m)}${w.m===cur?' (indtil nu)':''}: ${w.n} sæt · ${dn} ${dn===1?'træningsdag':'træningsdage'}${ik.length?' · '+ik.map(nm).join(' og '):''}${sy?` · Syg ${sy} ${sy===1?'dag':'dage'}`:''}`};
+  const used=IK.filter(k=>W.some(w=>w.by[k])),sel=W.find(w=>w.m===ovWk);
+  const uger=`<div class="ovb"><h3>Sæt pr. uge</h3><p class="meta">${perTxt()} og den igangværende uge</p><div class="bars">${barGrid(mx,130)}${W.map((w,i)=>`<button type="button" class="bcol${w.m===cur?' now':''}" data-ovw="${w.m}" aria-pressed="${w.m===ovWk}" aria-label="${esc(wkT(w))}"><div class="stk">${IK.filter(k=>w.by[k]).map(k=>`<i style="height:${w.by[k]/mx*130}px;background:${col(k)}"></i>`).join('')}</div><span>${(W.length-1-i)%ev?'&nbsp;':isoWeek(w.m)}${w.m===cur?'<br>indtil nu':''}</span></button>`).join('')}</div>
+    <p class="btx${sel?'':' meta'}" id="ovWkT">${sel?esc(wkT(sel)):'Tryk på en uge for at se tallene.'}</p>${used.length?`<div class="lgd">${used.map(k=>`<span><i class="gsw" style="background:${col(k)}"></i>${nm(k)}</span>`).join('')}</div>`:''}</div>`;
+  /* kropsregioner / egne grupper: valgt uge, ellers gennemsnit over de hele uger, dog først fra den uge, der er logget første gang */
+  const first=entries.length?monday(entries.reduce((a,e)=>e.date<a?e.date:a,todayIso)):null,full=ws.slice(0,-1).filter(m=>first&&m>=first),es=sel?sel.es:full.length?wkEnt(full[0],addDays(cur,-1)):[],dv=sel?1:Math.max(1,full.length),G={},none=ovReg==='reg'?'Uden region':'Uden gruppe';
+  es.forEach(e=>{const n=setN(e);if(!n)return;const it=itemOf(e),ks=(it&&(ovReg==='reg'?it.regions:it.groups))||[];(ks.length?ks:[none]).forEach(k=>{const g=G[k]=G[k]||{n:0,x:{}},id=entKey(e);g.n+=n;g.x[id]=g.x[id]||{nm:exName(e),n:0};g.x[id].n+=n})});
+  const f1=n=>fmtKg(Math.round(n/dv*10)/10),gs=Object.entries(G).sort((a,b)=>(a[0]===none)-(b[0]===none)||b[1].n-a[1].n||a[0].localeCompare(b[0],'da')),gm=Math.max(1,...gs.map(([,g])=>g.n));
+  const reg=`<div class="ovb"><h3>Sæt pr. ${ovReg==='reg'?'kropsregion':'gruppe'}</h3><p class="meta">${sel?`Uge ${isoWeek(sel.m)}${sel.m===cur?' (indtil nu)':''}`:full.length?`Gennemsnit pr. uge, ${full.length===1?'uge '+isoWeek(full[0]):`uge ${isoWeek(full[0])}–${isoWeek(full[full.length-1])}`}`:'Gennemsnittet vises, når der er logget en hel uge.'}</p>
+    <div class="chips" style="margin:10px 0 6px">${['reg','grp'].map(k=>`<button type="button" data-ovg="${k}" aria-pressed="${ovReg===k}">${GV[k]}</button>`).join('')}</div>
+    ${gs.map(([k,g])=>`<button type="button" class="rgb" data-ovr="${esc(k)}" aria-expanded="${ovOpen===k}"><span>${esc(k)}</span><i style="width:${g.n/gm*100}%${k===none?';background:var(--mut)':''}"></i><span class="meta">${f1(g.n)} sæt</span></button>${ovOpen===k?`<ul class="rgl">${Object.values(g.x).sort((a,b)=>b.n-a.n||a.nm.localeCompare(b.nm,'da')).map(x=>`<li><span>${esc(x.nm)}</span><span class="meta">${f1(x.n)} sæt</span></li>`).join('')}</ul>`:''}`).join('')||(sel||full.length?'<p class="meta">Ingen sæt.</p>':'')}
+    ${gs.length?`<p class="mnote">En øvelse med flere ${ovReg==='reg'?'regioner':'grupper'} tæller med i hver, så tallene kan ikke lægges sammen til ugens total.</p>`:''}</div>`;
+  return (N?'':'<p class="meta">Der er ingen øvelser i dit aktive program.</p>')+(entries.length?'':'<p class="empty">Når du har registreret træning, kan du følge udviklingen i hver øvelse her.</p>')+ring+uger+reg}
+/* fra en gruppe i ringen til samme gruppe på listen */
+const ovGo=c=>{if(!document.querySelector(`[data-ovc="${c}"]:not(:disabled)`))return;devView='ex';render();const u=document.querySelector(`[data-dcat="${c}"]`),h=u&&u.previousElementSibling;window.scrollTo({top:h?h.getBoundingClientRect().top+scrollY-12:0})};
+document.addEventListener('click',ev=>{const s=ev.target.closest&&ev.target.closest('#ovRing');if(!s)return;const r=s.getBoundingClientRect(),x=ev.clientX-r.left-r.width/2,y=ev.clientY-r.top-r.height/2,q=Math.hypot(x,y)/(r.width/2);if(q<.68||q>1.05)return;
+  const b=OVC.map(([c])=>[c,+document.querySelector(`[data-ovc="${c}"] b`).textContent]),N=b.reduce((a,z)=>a+z[1],0);let v=(Math.atan2(y,x)/(2*Math.PI)+1.25)%1*N;for(const[c,n]of b){if(v<n){ovGo(c);return}v-=n}});
 function renderAnalysis(){
   const pl=curPlan(),seen=new Set(),an=pl.days.flatMap(d=>d.items).filter(it=>!seen.has(exKey(it))&&seen.add(exKey(it))).map(it=>({it,a:analyze(it)})),pt=lowPattern(),S=AS();
   const injW=marks.some(m=>m.type==='inj'&&dayNum(m.date)>=dayNum(todayIso)-7*S.weeks),noReg=an.filter(x=>!(x.it.regions||[]).length).length;
   const other=[...new Set(entries.map(entKey))].filter(k=>!seen.has(k)).sort((a,b)=>keyName(a).localeCompare(keyName(b),'da'));
-  if(devView==='gar'&&!gOn())devView='ex'; /* fra 15.25.0: "Søvn og HRV" kun, når Garmin er slået til */
-  const dvs=[['ex','Øvelser'],['grp','Grupper'],...(gOn()?[['gar','Søvn og HRV']]:[])];
-  const seg=`<div class="chips sg2"${dvs.length>2?' style="grid-template-columns:1fr 1fr 1.4fr"':''}>${dvs.map(([k,l])=>`<button type="button" data-dview="${k}" aria-pressed="${devView===k}">${l}</button>`).join('')}</div>`;
+  if(devView==='gar'&&!gOn())devView='ov'; /* fra 15.25.0: "Søvn og HRV" kun, når Garmin er slået til */
+  const dvs=[['ov','Overblik'],['ex','Øvelser'],['grp','Grupper'],...(gOn()?[['gar','Søvn og HRV']]:[])];
+  const seg=`<div class="chips dvs">${dvs.map(([k,l])=>`<button type="button" data-dview="${k}" aria-pressed="${devView===k}">${l}</button>`).join('')}</div>`;
   if(devView==='gar'){$('analysis').innerHTML=seg+gGraphHtml();gDraw();return}
   let h=seg
     +(pt.on?`<p class="flag" style="margin:0 0 6px">Flere pas under forventning – mulig utilstrækkelig restitution (${pt.txt}).</p>`:'')
     +(injW&&noReg?`<p class="meta" style="margin:0 0 6px">${noReg} ${noReg===1?'øvelse har':'øvelser har'} ingen kropsregion og kan ikke kobles til skaden.</p>`:'');
+  if(devView==='ov'){$('analysis').innerHTML=h+ovHtml(an);return}
   if(devView==='grp')h+=an.length?`<div class="chips" style="margin-bottom:8px">${Object.entries(GV).map(([k,l])=>`<button type="button" data-agv="${k}" aria-pressed="${agView===k}">${l}</button>`).join('')}</div>
     <ul class="alist box">${groupData(pl,agView).map(([g,arr])=>`<li><button type="button" class="agrp" data-agrp="${esc(g)}" aria-expanded="${agOpen===g}">${esc(groupLine(g,arr))}</button>${agOpen===g?`<ul class="alist" style="margin-left:14px">${arr.map(x=>devRow(x)).join('')}</ul>`:''}</li>`).join('')}</ul>`:'';
   else{h+=an.length?`<p class="meta" style="margin:0">${esc(pl.name)}${an.some(x=>devCat(x.a)==='warn')?'':': Ingen øvelser kræver opmærksomhed lige nu.'}</p>`+DC.map(([c,l])=>{const q=an.filter(x=>devCat(x.a)===c);return q.length?`<h3 class="dhd ${c}">${l} (${q.length})</h3><ul class="alist box" data-dcat="${c}">${q.map(x=>devRow(x,true)).join('')}</ul>`:''}).join(''):'';
@@ -909,10 +1000,10 @@ function renderHist(){
   $('devSt').className=fa&&fa.st==='warn'?'flag':'meta';$('devSt').textContent=fa&&list.length?devStat(fa):'';
   $('chartBox').hidden=!list.length;$('adetBox').hidden=!fa;
   if(!metricUser)metric=fa&&fa.mk?CHARTKEY[fa.mk]:null;
-  $('adet').innerHTML=fa?`<b>${FOCUS[fa.focus]}${fa.guess&&fa.focus!=='tech'?' (gæt ud fra reps)':''} · ${goalTxt(fa.goal)}</b><br><span class="${fa.st==='warn'?'flag':''}">${esc(fa.txt)}</span>${fa.tests&&fa.tests.length?`<br><span class="meta">${fa.tests.map(esc).join('<br>')}</span>`:''}${gOn()&&/Planen holdt ikke:/.test(fa.txt)?(()=>{const ld=gPlanD[f];return ld?`<br><span class="meta">Garmin ${shortDate(ld)}: ${esc(gLine(ld,true))}</span>`:''})():''}`:'';
+  $('adet').innerHTML=fa?vurdHtml(fa,f):'';renderSets(f);
   if(!list.length){$('hist').innerHTML='<p class="empty">Ingen registrerede sæt endnu.</p>';return}
   chartAna=fa||null;renderChart(f);
-  $('hist').innerHTML=`<h2>Historik</h2><ul class="alist box">${list.map(e=>`<li class="e"><div>${shortDate(e.date)}${e.date.slice(0,4)!==todayIso.slice(0,4)?' '+e.date.slice(0,4):''}</div><div>${nums(e)}</div><div class="meta" style="grid-column:1/-1">${pzCard(e,(e.sets||[]).length)}${e.uni&&e.order?` · <span style="white-space:nowrap">${ORD[e.order]}</span>`:''}${e.rir!=null?` · <span style="white-space:nowrap">${rirTxt(e.rir)}</span>`:''}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>`;
+  $('hist').innerHTML=`<button type="button" class="hfold" data-histf aria-expanded="${histOpen}"><span>Historik · ${list.length} ${list.length===1?'gang':'gange'}</span><i aria-hidden="true">›</i></button>`+(!histOpen?'':`<ul style="margin-top:8px" class="alist box">${list.map(e=>`<li class="e"><div>${shortDate(e.date)}${e.date.slice(0,4)!==todayIso.slice(0,4)?' '+e.date.slice(0,4):''}</div><div>${nums(e)}</div><div class="meta" style="grid-column:1/-1">${pzCard(e,(e.sets||[]).length)}${e.uni&&e.order?` · <span style="white-space:nowrap">${ORD[e.order]}</span>`:''}${e.rir!=null?` · <span style="white-space:nowrap">${rirTxt(e.rir)}</span>`:''}</div>${e.note?`<div class="dnote" style="grid-column:1/-1">Note: ${esc(e.note)}</div>`:''}</li>`).join('')}</ul>`);
 }
 
 /* ---------- undersider og telefonens tilbage-funktion (fra 15.23.0) ----------
@@ -1187,9 +1278,23 @@ function gDayLine(d){if(d<gPer()||d>todayIso)return'';const gd=gdGet(),q=gd.nat[
 let gMet='hrv',gSel=-1;
 const GMN={hrv:'HRV',sv:'Søvn',sc:'Søvnscore'};
 function gGraphHtml(){return`<div class="chips" style="margin-bottom:8px">${Object.entries(GMN).map(([k,l])=>`<button type="button" data-gmet="${k}" aria-pressed="${gMet===k}">${l}</button>`).join('')}</div>
-  <div class="sbox"><div class="fig" style="height:230px"><svg id="gChart" role="img" aria-label="Graf over ${GMN[gMet]}"></svg><div class="ctip" id="gTip" hidden></div></div><p class="mnote" id="gNote"></p></div>`}
+  <div class="sbox"><div class="fig" style="height:230px"><svg id="gChart" role="img" aria-label="Graf over ${GMN[gMet]}"></svg><div class="ctip" id="gTip" hidden></div></div><p class="mnote" id="gNote"></p></div>
+  <div class="sbox" style="margin-top:10px"><h3 style="margin:0">Planen holdt</h3><p class="meta" style="margin:0 0 6px">Andel af øvelserne pr. træningsdag</p><div class="fig" style="height:150px"><svg id="gPlan" role="img" aria-label="Andel af øvelserne, der holdt planen, pr. træningsdag"></svg></div><p class="btx" id="gPlanT"></p><p class="mnote">Tæller ikke med: øvelser med ændret vægt, testdage, ekstra øvelser og første gang en øvelse laves.</p></div>`}
+/* fra 15.29.0: hvor mange af dagens øvelser holdt planen (planHeld)? Øvelser med en anden vægt end planlagt tælles for sig, fordi planHeld kun ser på reps */
+let gpSel=null;
+const wDiff=(e,pl)=>(pl.sets||[]).some((s,i)=>{const x=(e.sets||[])[i];return x&&x.reps!=null&&(+x.kg||0)!==(+s.kg||0)});
+function planDay(d){let n=0,h=0,k=0;if(intentOn(d)!=='test')entries.filter(e=>e.date===d).forEach(e=>{const it=itemOf(e);if(!it||enInt(e)==='test')return;const pl=planOf(e,it);if(!pl||!pl.from)return;if(wDiff(e,pl)){k++;return}n++;if(planHeld(e,pl))h++});return{d,n,h,k}}
+function gpDraw(){const svg=$('gPlan');if(!svg)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const a=gPer(),t0=dayNum(a),t1=dayNum(todayIso),L=40,R=10,T=8,yb=H-20,dw=(W-L-R)/Math.max(1,t1-t0),x=t=>L+(t-t0)*dw,y=v=>T+(1-v)*(yb-T);
+  const P=[...new Set(entries.map(e=>e.date))].filter(d=>d>=a&&d<=todayIso).sort().map(planDay).filter(o=>o.n||o.k),w=Math.max(3,Math.min(16,dw*.7));if(!P.some(o=>o.d===gpSel))gpSel=null;
+  svg.innerHTML=[1,.5,0].map(v=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${v*100} %</text>`).join('')
+    +P.map(o=>{const c=intentOn(o.d),h=o.n?Math.max(2,(yb-T)*o.h/o.n):2,X=x(dayNum(o.d));return(o.d===gpSel?`<rect x="${X-w/2-2}" y="${T}" width="${w+4}" height="${yb-T}" fill="var(--ink)" opacity=".12"/>`:'')+`<rect class="pb" x="${X-w/2}" y="${yb-h}" width="${w}" height="${h}" rx="1.5" fill="${c==='deload'||c==='maint'?INT[c][1]:'var(--ink)'}"${o.n?'':' opacity=".4"'}/>`}).join('')
+    +`<text class="ax" x="${L}" y="${H-4}">${shortDate(a)}</text><text class="ax" x="${W-R}" y="${H-4}" text-anchor="end">${shortDate(todayIso)}</text>`;
+  svg._p=P.map(o=>[x(dayNum(o.d)),o.d]);const o=P.find(q=>q.d===gpSel),e=$('gPlanT');e.classList.toggle('meta',!o);if(!o){e.textContent=P.length?'Tryk på en søjle for at se dagen.':'Ingen træningsdage med en plan i perioden.';return}
+  const q=gdGet().nat[o.d]||{};e.textContent=`${shortDate(o.d)} · ${trainedLabel(o.d)}: `+[o.n?`planen holdt i ${o.h} af ${o.n} ${o.n===1?'øvelse':'øvelser'}`:'ingen øvelser at tælle',o.k?`${o.k} med ændret vægt`:'',q.hrv!=null?`HRV ${q.hrv}`:'',q.sv!=null?`søvn ${durTxt(q.sv*1000)}`:''].filter(Boolean).join(' · ')}
+document.addEventListener('click',ev=>{const s=ev.target.closest&&ev.target.closest('#gPlan');if(!s||!s._p)return;const X=ev.clientX-s.getBoundingClientRect().left,b=s._p.map(([x,d])=>[Math.abs(x-X),d]).sort((u,v)=>u[0]-v[0])[0];gpSel=b&&b[0]<=16&&b[1]!==gpSel?b[1]:null;gpDraw()});
 const gRO=new ResizeObserver(()=>gDraw(true));
-function gDraw(keep){const svg=$('gChart');if(!svg)return;if(!keep){gRO.disconnect();gRO.observe(svg)}const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+function gDraw(keep){const svg=$('gChart');if(!svg)return;if(!keep){gRO.disconnect();gRO.observe(svg)}const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;gpDraw();
   const gd=gdGet(),a=gPer(),t0=dayNum(a),t1=dayNum(todayIso),N=gNorm(todayIso),ds=[];for(let x=a;x<=todayIso;x=addDays(x,1))ds.push(x);
   const val=q=>!q?null:gMet==='hrv'?q.hrv:gMet==='sv'?(q.sv!=null?q.sv/3600:null):q.sc;
   const P=ds.map(d=>({d,t:dayNum(d),v:val(gd.nat[d]),w:gMet==='hrv'&&gd.nat[d]?gd.nat[d].hrv7:null})).filter(o=>o.v!=null||o.w!=null),pts=P.filter(o=>o.v!=null);
@@ -1372,8 +1477,16 @@ document.addEventListener('click',ev=>{
   if(d.uni!==undefined&&draft){draft.uni=!draft.uni;if(draft.pauseSide==null)draft.pauseSide=180;persistDraft();render();return}
   if(d.order&&draft){draft.order=d.order;persistDraft();render();return}
   if(d.metric){metric=d.metric;metricUser=true;render();return}
-  if(d.aex!==undefined){devOpen=d.aex;devFrom='dev';devY=window.scrollY;metricUser=false;render();window.scrollTo({top:0});return}
-  if(d.dview){devView=d.dview;gSel=-1;render();return}
+  if(d.aex!==undefined){devOpen=d.aex;devFrom='dev';devY=window.scrollY;devInit();render();window.scrollTo({top:0});return}
+  if(d.dview){devView=d.dview;gSel=-1;gpSel=null;render();return}
+  /* fra 15.29.0: Overblik og øvelsens side */
+  if(d.ovc){ovGo(d.ovc);return}
+  if(d.ovw){ovWk=ovWk===d.ovw?null:d.ovw;render();return}
+  if(d.ovg){ovReg=d.ovg;ovOpen=null;render();return}
+  if(d.ovr!==undefined){ovOpen=ovOpen===d.ovr?null:d.ovr;render();return}
+  if(d.dper){devPer=d.dper;render();return}
+  if(d.setd){setSel=setSel===d.setd?null:d.setd;render();return}
+  if(d.histf!==undefined){histOpen=!histOpen;render();return}
   if(d.gmet){gMet=d.gmet;gSel=-1;render();return}
   if(d.copyai!==undefined){const txt=aiSummary(),fb=()=>{const ta=$('aiText');ta.value=txt;ta.hidden=false;ta.focus();ta.select();say('Kunne ikke kopiere automatisk. Markér teksten i feltet og kopiér den.',1,'kopi')};
     try{navigator.clipboard.writeText(txt).then(()=>{say('Kopieret. Sæt teksten ind i en chat i dit Gym App-projekt i Claude.',0,'kopi')},fb)}catch(e){fb()}return}
@@ -1388,8 +1501,8 @@ document.addEventListener('click',ev=>{
   if(d.agrp!==undefined){agOpen=agOpen===d.agrp?null:d.agrp;render();return}
   if(d.unit&&draft){draft.unit=d.unit;persistDraft();render();return}
   /* fra 15.24.0: fra den åbne øvelse under Træn til dens side under Udvikling; den åbne øvelse og tallene bliver stående til tilbage */
-  if(d.trdev!==undefined){devOpen=d.trdev;devFrom='train';devY=window.scrollY;metricUser=false;tab='dev';render();window.scrollTo({top:0});return}
-  if(d.hex!==undefined){devOpen=d.hex;devFrom='cal';devY=window.scrollY;metricUser=false;tab='dev';calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
+  if(d.trdev!==undefined){devOpen=d.trdev;devFrom='train';devY=window.scrollY;devInit();tab='dev';render();window.scrollTo({top:0});return}
+  if(d.hex!==undefined){devOpen=d.hex;devFrom='cal';devY=window.scrollY;devInit();tab='dev';calForm=false;calMoveId=null;render();window.scrollTo({top:0});return}
   /* Garmin (fra 15.17.0) */
   if(d.gon!==undefined){const g=gGet();g.on=true;save(KG,g);gMsg='';render();gSync();return}
   if(d.goff!==undefined){const g=gGet();g.on=false;save(KG,g);gMsg='';render();return}
@@ -1400,7 +1513,7 @@ document.addEventListener('click',ev=>{
   if(d.msgx!==undefined){msgErr.splice(+d.msgx,1);msgDraw();return}
   if(d.setopen){setOpen=d.setopen;render();window.scrollTo({top:0});return}
   if(d.setback!==undefined||d.devback!==undefined){subClose();return}
-  if(d.tab){setOpen=devOpen=null;devView='ex';if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=dayEdit=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
+  if(d.tab){setOpen=devOpen=ovWk=ovOpen=gpSel=null;devView='ov';if(d.tab!==tab){editPlan=activePlan;newPlanForm=false;calForm=false;calMoveId=null}tab=d.tab;open=editItem=draft=dayEdit=null;planView=false;if(tab==='train')restoreDraft();render();window.scrollTo({top:0});return}
   if(d.open){openTrain(open===d.open?null:d.open);render();return}
   if(d.done){const dp=programs.find(p=>p.id===active),it=(dp&&dp.items.find(x=>x.id===d.done))||findItem(d.done).it,dt=dateSel(),ex=entries.find(e=>e.date===dt&&isEx(e,it));
     const v={sets:clone(draft.sets),pause:draft.pause,uni:!!draft.uni};if(draft.unit==='sec')v.unit='sec';if(+it.bwShare>0)v.bwShare=+it.bwShare;const iv=ex?enInt(ex):itInt(it,dt),dlD0=iv==='deload',vD=iv==='maint'&&isMaint(dt),dlD=dlD0||iv==='maint'||iv==='test';if(!ex)Object.assign(v,uFields(it,dt));if(dlD0){const key=dlKey(dt),o=key[0]==='d'?dl.d:dl.w,k=key.slice(2);if(!o[k]){o[k]=dlGet(key);saveDL()}}if(vD){const key=vKey(dt),o=key[0]==='d'?dl.vd:dl.vw,k=key.slice(2);if(o[k]==null){o[k]=vGet(key);saveDL()}}if(draft.uni){v.pauseSide=draft.pauseSide;v.order=draft.order;if(!dlD&&it.order!==draft.order){it.order=draft.order;saveP()}}const rv=iv==='test'?0:it.rir;if(rv!=null)v.rir=+rv;if(draft.plan)v.plan=clone(draft.plan);const dn=(draft.dnote||'').trim();if(dn)v.note=dn;if(ex){Object.assign(ex,v);if(!dn)delete ex.note;if(v.rir==null)delete ex.rir}else entries.push({id:uid(),name:it.name,ex:exKey(it),...v,date:dt,ts:Date.now(),dayId:active,planId:activePlan});
